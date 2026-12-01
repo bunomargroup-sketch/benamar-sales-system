@@ -23,7 +23,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="app.css?v=20261125-1448">
+<link rel="stylesheet" href="app.css?v=20261201-1623">
 </head>
 <body class="auth-locked">
   <header>
@@ -1077,8 +1077,9 @@
             <label class="exp-f-label" for="expenseListFrom">من</label><input id="expenseListFrom" type="date" onchange="fetchExpensesList()">
             <label class="exp-f-label" for="expenseListTo">إلى</label><input id="expenseListTo" type="date" onchange="fetchExpensesList()">
             <select id="expenseListBranch" onchange="fetchExpensesList()" title="تصفية حسب الفرع — «بدون فرع» = مصاريف قديمة غير مرتبطة بفرع"></select>
+            <select id="expenseListAccount" onchange="fetchExpensesList()" title="تصفية حسب الخزينة / الحساب"></select>
             <select id="expenseListCategory" onchange="fetchExpensesList()"></select>
-            <input id="expenseListSearch" type="search" placeholder="بحث في البيان…" oninput="debouncedExpenseSearch()">
+            <input id="expenseListSearch" type="search" placeholder="بحث في البيان والملاحظات…" oninput="debouncedExpenseSearch()">
           </div>
           <!-- (0169) شريط إجمالي المصاريف — فوق الجدول، يتبع الفلترة أعلاه.
                الرقم يأتي من الخادم على كل الصفوف المطابقة؛ وإن تعذّر الجمع
@@ -1092,9 +1093,9 @@
           </div>
           <div class="table-scroll">
             <table class="expenses-table">
-              <thead><tr><th>التاريخ</th><th>البيان</th><th>الفرع</th><th>الخزينة / الحساب</th><th>المبلغ</th><th class="exp-by-th">مَن سجّل</th><th class="exp-sheet-th" title="حالة الإرسال إلى شيت SmartBalance — ✓ = مؤكد، ☐ = أوّشّر للإرسال (المدير)">في الشيت</th><th>إجراءات</th></tr></thead>
+              <thead><tr><th>التاريخ</th><th>البيان</th><th>ملاحظات</th><th>الفرع</th><th>الخزينة / الحساب</th><th>المبلغ</th><th class="exp-by-th">مَن سجّل</th><th class="exp-sheet-th" title="حالة الإرسال إلى شيت SmartBalance — ✓ = مؤكد، ☐ = أوّشّر للإرسال (المدير)">في الشيت</th><th>إجراءات</th></tr></thead>
               <tbody id="expensesBody"></tbody>
-              <tfoot id="expensesTotalFoot"><tr><td colspan="8" class="mini">—</td></tr></tfoot>
+              <tfoot id="expensesTotalFoot"><tr><td colspan="9" class="mini">—</td></tr></tfoot>
             </table>
           </div>
           <div class="row" style="justify-content:space-between;margin-top:8px">
@@ -2159,6 +2160,6 @@ window.BarcodeCam = {
 
 </script>
 <!-- BCAM:END -->
-<script src="app.js?v=20261125-1448"></script>
+<script src="app.js?v=20261201-1623"></script>
 </body>
 </html>

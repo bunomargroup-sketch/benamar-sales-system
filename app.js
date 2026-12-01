@@ -7,7 +7,7 @@ document.addEventListener('DOMContentLoaded',applyThemeIcon);
 
 
 const APP_CONFIG={businessName:'مجموعة بن عمر',tagline:'نظام بيع ومخزون',currency:'د.ل',lowStockThreshold:2,transferMinQtyDefault:1,marginRedBelow:5,marginOrangeBelow:15,marginYellowBelow:30,supabaseUrl:'https://kkqbkumobeimwuscxztu.supabase.co',supabaseKey:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtrcWJrdW1vYmVpbXd1c2N4enR1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3Nzc0NDAsImV4cCI6MjA5NzM1MzQ0MH0.5hUmVo-RSW_XVrW8XvJZP7_RoRHoxR0Sl0AxplOMwH0'};
-const APP_BUILD='b20261125-1448';
+const APP_BUILD='b20261201-1623';
 function loadLocalConfig(){try{Object.assign(APP_CONFIG,JSON.parse(localStorage.getItem('posAppConfig')||'{}'));}catch(e){}}
 function persistLocalConfig(){ try{ localStorage.setItem('posAppConfig',JSON.stringify({businessName:APP_CONFIG.businessName,tagline:APP_CONFIG.tagline,currency:APP_CONFIG.currency,lowStockThreshold:APP_CONFIG.lowStockThreshold,transferMinQtyDefault:APP_CONFIG.transferMinQtyDefault,marginRedBelow:APP_CONFIG.marginRedBelow,marginOrangeBelow:APP_CONFIG.marginOrangeBelow,marginYellowBelow:APP_CONFIG.marginYellowBelow,customBrands:APP_CONFIG.customBrands||[],customModels:APP_CONFIG.customModels||[],customColors:APP_CONFIG.customColors||[]})); }catch(e){} }
 function _pickGeneralCfg(v){ const o={}; ['businessName','tagline','currency'].forEach(k=>{ if(typeof v[k]==='string'&&v[k].trim()) o[k]=v[k]; }); ['lowStockThreshold','transferMinQtyDefault','marginRedBelow','marginOrangeBelow','marginYellowBelow'].forEach(k=>{ if(v[k]!=null&&!isNaN(Number(v[k]))) o[k]=Number(v[k]); }); return o; }
@@ -10272,6 +10272,7 @@ function markAggServerOn(){ try{ localStorage.removeItem(AGG_OFF_KEY); }catch(e)
 function expenseFilterObj(){
   return {from:q('expenseListFrom')?.value||'', to:q('expenseListTo')?.value||'',
           cat:q('expenseListCategory')?.value||'', br:q('expenseListBranch')?.value||'',
+          acc:q('expenseListAccount')?.value||'',
           sr:(q('expenseListSearch')?.value||'').trim().toLowerCase()};
 }
 function expenseRowMatches(x,f){
@@ -10279,9 +10280,10 @@ function expenseRowMatches(x,f){
   if(f.from && d<f.from) return false;
   if(f.to && d>f.to) return false;
   if(f.cat && String(x.category_id||'')!==f.cat) return false;
+  if(f.acc && String(x.account_id||'')!==f.acc) return false;
   if(f.br==='__no_branch__'){ if(x.location_id) return false; }
   else if(f.br && String(x.location_id||'')!==f.br) return false;
-  if(f.sr && !String(x.title||'').toLowerCase().includes(f.sr)) return false;
+  if(f.sr && !(String(x.title||'').toLowerCase().includes(f.sr) || String(x.notes||'').toLowerCase().includes(f.sr))) return false;
   return true;
 }
 function expensesTotalLocal(){
@@ -10319,7 +10321,15 @@ function syncExpenseFilterOptions(){
     if(cur && [...br.options].some(o=>o.value===cur)) br.value=cur;      /* نحافظ على اختيار المستخدم */
     else if(!hadOptions) br.value=expenseDefaultBranchValue();          /* أول تهيئة فقط */
   }
+  fillExpenseAccountFilter();
   fillExpenseCategoryFilter();
+}
+/* (0199) فلتر الخزينة/الحساب فوق قائمة المصاريف — يُملأ من الحسابات المالية */
+function fillExpenseAccountFilter(){
+  const el=q('expenseListAccount'); if(!el) return;
+  const cur=el.value;
+  el.innerHTML='<option value="">كل الخزائن / الحسابات</option>'+(financeAccounts||[]).map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');
+  if(cur && [...el.options].some(o=>o.value===cur)) el.value=cur;
 }
 function expenseDefaultBranchValue(){
   /* المدير يرى كل الفروع افتراضياً. الباقي يبدأ على فرعه (فلتر راحة — لا قيد صلاحية). */
@@ -10359,13 +10369,14 @@ function fillExpenseCategoryFilter(){
   ['expenseListCategory','expenseEditCategory'].forEach(id=>{ const el=q(id); if(el){ const v=el.value; el.innerHTML=opts; if(v) el.value=v; } });
 }
 function expenseMatchesListFilters(x){
-  const from=q('expenseListFrom')?.value, to=q('expenseListTo')?.value, cat=q('expenseListCategory')?.value, br=q('expenseListBranch')?.value, sr=q('expenseListSearch')?.value?.trim();
+  const from=q('expenseListFrom')?.value, to=q('expenseListTo')?.value, cat=q('expenseListCategory')?.value, br=q('expenseListBranch')?.value, acc=q('expenseListAccount')?.value, sr=q('expenseListSearch')?.value?.trim();
   if(from && String(x.expense_date||'')<from) return false;
   if(to && String(x.expense_date||'')>to) return false;
   if(cat && x.category_id!==cat) return false;
+  if(acc && String(x.account_id||'')!==acc) return false;
   if(br==='__no_branch__'){ if(x.location_id!=null) return false; }
   else if(br && x.location_id!==br) return false;
-  if(sr && !String(x.title||'').includes(sr)) return false;
+  if(sr && !(String(x.title||'').includes(sr) || String(x.notes||'').includes(sr))) return false;
   return true;
 }
 function resetExpenseListFilters(){
@@ -10374,6 +10385,7 @@ function resetExpenseListFilters(){
   if(q('expenseListTo')) q('expenseListTo').value=t;
   if(q('expenseListCategory')) q('expenseListCategory').value='';
   if(q('expenseListBranch')) q('expenseListBranch').value=expenseDefaultBranchValue();
+  if(q('expenseListAccount')) q('expenseListAccount').value='';
   if(q('expenseListSearch')) q('expenseListSearch').value='';
   updateExpenseRangeChips();
   fetchExpensesList();
@@ -10382,13 +10394,15 @@ function resetExpenseListFilters(){
    نسختان من نفس الشروط كانتا ستبتعدان مع أول تعديل — فيظهر إجمالي لفلتر آخر. */
 function expenseFilterParts(){
   const parts=[];
-  const from=q('expenseListFrom')?.value, to=q('expenseListTo')?.value, cat=q('expenseListCategory')?.value, br=q('expenseListBranch')?.value, sr=q('expenseListSearch')?.value?.trim();
+  const from=q('expenseListFrom')?.value, to=q('expenseListTo')?.value, cat=q('expenseListCategory')?.value, br=q('expenseListBranch')?.value, acc=q('expenseListAccount')?.value, sr=q('expenseListSearch')?.value?.trim();
   if(from) parts.push('expense_date=gte.'+from);
   if(to) parts.push('expense_date=lte.'+to);
   if(cat) parts.push('category_id=eq.'+cat);
+  if(acc) parts.push('account_id=eq.'+acc);
   if(br==='__no_branch__') parts.push('location_id=is.null');
   else if(br) parts.push('location_id=eq.'+br);
-  if(sr) parts.push('title=ilike.*'+encodeURIComponent(sr)+'*');
+  /* البحث يشمل البيان والملاحظات معاً (0199) */
+  if(sr){ const w='*'+encodeURIComponent(sr)+'*'; parts.push('or=(title.ilike.'+w+',notes.ilike.'+w+')'); }
   return parts;
 }
 function expenseFilterSignature(){ return expenseFilterParts().join('&'); }
@@ -10598,7 +10612,7 @@ function renderExpensesList(){
   /* (0158) عمود «في الشيت» للمدير والمبرمج والمحاسب فقط: يُخفى رأسُه بالصنف
      على الجدول، ولا تُرسَم خلاياه إطلاقاً، وتُقصَر colspans بقدره */
   const showSheet=canSeeSheetColumn();
-  const cols=showSheet?8:7;
+  const cols=showSheet?9:8;
   const tbl=body.closest?body.closest('table'):null;
   if(tbl&&tbl.classList) tbl.classList.toggle('hide-sheet-col',!showSheet);
   q('expensesSendSheetBtn')?.classList.toggle('hidden',!isAdmin);
@@ -10615,7 +10629,7 @@ function renderExpensesList(){
     const safe=String(x.id).replace(/'/g,"\\'");
     const canEdit=canEditExpenseRow(x), canDel=canDeleteExpenseRow(); /* الأزرار غير المتاحة تُخفى */
     const cat=catMap.get(x.category_id);
-    const sub=[cat,x.notes?String(x.notes):''].filter(Boolean).map(esc).join(' · ');
+    const sub=[cat].filter(Boolean).map(esc).join(' · '); /* الملاحظات صارت عموداً مستقلاً */
     const locName=locMap.get(x.location_id);
     /* (0103) عمود «في الشيت»: ✓ تاريخ التأكد · 🕓 قيد التأكيد · ☐ للمدير على غير المُرسَل */
     const sentAt=expensesSheetSentMap.get(x.id), pending=expensesSheetPending.has(x.id);
@@ -10631,9 +10645,9 @@ function renderExpensesList(){
       canEdit?`<button class="ibtn" type="button" title="تعديل" onclick="event.stopPropagation();editExpense('${safe}')"><i class="ti ti-pencil"></i></button>`:'',
       canDel?`<button class="ibtn ibtn-danger" type="button" title="حذف" onclick="event.stopPropagation();deleteExpense('${safe}')"><i class="ti ti-trash"></i></button>`:''
     ].join('');
-    return `<tr data-id="${safe}" class="${selectedExpenseId===x.id?'selected-row':''}" onclick="selectExpenseRow('${safe}')" title="نقرة: تحديد · نقرتان: مشاهدة"><td class="exp-date">${esc(x.expense_date)}</td><td>${esc(x.title)}${sub?`<div class="mini exp-sub">${sub}</div>`:''}</td><td>${locName?`<span class="${branchChip(x.location_id)}">${esc(locName)}</span>`:'<span class="muted">—</span>'}</td><td class="exp-acc">${esc(accMap.get(x.account_id)||'—')}</td><td class="exp-amt"><b>${money(x.amount)}</b></td><td class="exp-by">${esc(x.created_by||'—')}</td>${sheetTd}<td class="exp-act">${acts}</td></tr>`;
+    return `<tr data-id="${safe}" class="${selectedExpenseId===x.id?'selected-row':''}" onclick="selectExpenseRow('${safe}')" title="نقرة: تحديد · نقرتان: مشاهدة"><td class="exp-date">${esc(x.expense_date)}</td><td>${esc(x.title)}${sub?`<div class="mini exp-sub">${sub}</div>`:''}</td><td class="exp-notes">${x.notes?esc(String(x.notes)):'<span class="muted">—</span>'}</td><td>${locName?`<span class="${branchChip(x.location_id)}">${esc(locName)}</span>`:'<span class="muted">—</span>'}</td><td class="exp-acc">${esc(accMap.get(x.account_id)||'—')}</td><td class="exp-amt"><b>${money(x.amount)}</b></td><td class="exp-by">${esc(x.created_by||'—')}</td>${sheetTd}<td class="exp-act">${acts}</td></tr>`;
   }).join('');
-  if(q('expensesTotalFoot')) q('expensesTotalFoot').innerHTML=`<tr><td colspan="4"><b>إجمالي المعروض</b></td><td><b>${money(total)} ${APP_CONFIG.currency}</b></td><td colspan="${showSheet?3:2}" class="mini">${expensesListCache.length} مصروفاً</td></tr>`;
+  if(q('expensesTotalFoot')) q('expensesTotalFoot').innerHTML=`<tr><td colspan="5"><b>إجمالي المعروض</b></td><td><b>${money(total)} ${APP_CONFIG.currency}</b></td><td colspan="${showSheet?3:2}" class="mini">${expensesListCache.length} مصروفاً</td></tr>`;
   if(q('expensesListInfo')) q('expensesListInfo').textContent=`النتائج: ${expensesListCache.length}${expensesListCache.length>=expensesListLimit?'+ (يوجد المزيد)':''}${brLabel?' · الفرع: '+brLabel:''}`;
   q('expensesMoreBtn')?.classList.toggle('hidden', expensesListCache.length<expensesListLimit);
   updateExpenseToolbar();
