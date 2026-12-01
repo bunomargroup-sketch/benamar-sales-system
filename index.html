@@ -23,7 +23,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="app.css?v=20261201-1634">
+<link rel="stylesheet" href="app.css?v=20261201-2015">
 </head>
 <body class="auth-locked">
   <header>
@@ -348,9 +348,10 @@
 
       <section id="ledger" class="section">
         <div class="panel">
-          <div class="tools"><h2>كشف حساب المورد</h2><select id="ledgerSupplier" style="max-width:340px" onchange="openLedger(this.value)"></select></div>
+          <div class="tools"><h2>كشف حساب المورد</h2><select id="ledgerSupplier" style="max-width:340px" onchange="openLedger(this.value)"></select><select id="ledgerBranchFilter" style="max-width:220px" onchange="renderLedger()" title="عرض حركات فرع واحد"><option value="">كل الفروع</option></select></div>
           <div class="card" style="box-shadow:none;margin-bottom:12px"><h3>الرصيد الحالي</h3><div class="num" id="ledgerBalance">0</div><div id="ledgerStatus" class="muted"></div></div>
-          <div class="table-scroll"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد بعد الحركة</th></tr></thead><tbody id="ledgerBody"></tbody></table></div>
+          <div id="ledgerBranchSummary" class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:12px"></div>
+          <div class="table-scroll"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>الفرع</th><th>مدين</th><th>دائن</th><th>الرصيد بعد الحركة</th></tr></thead><tbody id="ledgerBody"></tbody></table></div>
         </div>
       </section>
 
@@ -2160,6 +2161,6 @@ window.BarcodeCam = {
 
 </script>
 <!-- BCAM:END -->
-<script src="app.js?v=20261201-1634"></script>
+<script src="app.js?v=20261201-2015"></script>
 </body>
 </html>

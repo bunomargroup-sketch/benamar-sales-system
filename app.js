@@ -7,7 +7,7 @@ document.addEventListener('DOMContentLoaded',applyThemeIcon);
 
 
 const APP_CONFIG={businessName:'مجموعة بن عمر',tagline:'نظام بيع ومخزون',currency:'د.ل',lowStockThreshold:2,transferMinQtyDefault:1,marginRedBelow:5,marginOrangeBelow:15,marginYellowBelow:30,supabaseUrl:'https://kkqbkumobeimwuscxztu.supabase.co',supabaseKey:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtrcWJrdW1vYmVpbXd1c2N4enR1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3Nzc0NDAsImV4cCI6MjA5NzM1MzQ0MH0.5hUmVo-RSW_XVrW8XvJZP7_RoRHoxR0Sl0AxplOMwH0'};
-const APP_BUILD='b20261201-1634';
+const APP_BUILD='b20261201-2015';
 function loadLocalConfig(){try{Object.assign(APP_CONFIG,JSON.parse(localStorage.getItem('posAppConfig')||'{}'));}catch(e){}}
 function persistLocalConfig(){ try{ localStorage.setItem('posAppConfig',JSON.stringify({businessName:APP_CONFIG.businessName,tagline:APP_CONFIG.tagline,currency:APP_CONFIG.currency,lowStockThreshold:APP_CONFIG.lowStockThreshold,transferMinQtyDefault:APP_CONFIG.transferMinQtyDefault,marginRedBelow:APP_CONFIG.marginRedBelow,marginOrangeBelow:APP_CONFIG.marginOrangeBelow,marginYellowBelow:APP_CONFIG.marginYellowBelow,customBrands:APP_CONFIG.customBrands||[],customModels:APP_CONFIG.customModels||[],customColors:APP_CONFIG.customColors||[]})); }catch(e){} }
 function _pickGeneralCfg(v){ const o={}; ['businessName','tagline','currency'].forEach(k=>{ if(typeof v[k]==='string'&&v[k].trim()) o[k]=v[k]; }); ['lowStockThreshold','transferMinQtyDefault','marginRedBelow','marginOrangeBelow','marginYellowBelow'].forEach(k=>{ if(v[k]!=null&&!isNaN(Number(v[k]))) o[k]=Number(v[k]); }); return o; }
@@ -4460,15 +4460,47 @@ async function openLedger(id){openTab('ledger'); q('ledgerSupplier').value=id;
   /* (0164) كان `api` بلا تصفيح ⇒ سقف الخادم (١٠٠٠ صف) يقطع بقية كشف المورد
      بصمت فيظهر رصيد الكشف أقل من رصيد قائمة الموردين. apiAll يصفّح بمُرجِّح فريد. */
   try{ const rows=await apiAll('pos_supplier_ledger',`?select=*&supplier_id=eq.${id}&order=entry_date.asc,created_at.asc,id.asc`); const seen=new Set(ledger.map(x=>x.id)); (rows||[]).forEach(r=>{ if(r.id&&!seen.has(r.id)) ledger.push(r); }); }catch(e){ console.warn('supplier ledger history fetch failed — using loaded rows',e); }
+  fillLedgerBranchFilter(id);
   renderLedger(); }
+/* (0200) اسم فرع القيد في كشف المورّد — NULL = غير مخصّص حسب الفرع */
+function supplierLedgerBranchName(locId){
+  if(!locId) return 'غير مخصّص';
+  const l=(locations||[]).find(x=>x.id===locId);
+  return l?l.name:'غير مخصّص';
+}
+/* يملأ فلتر الفرع بالفروع الظاهرة فعلاً في كشف هذا المورّد */
+function fillLedgerBranchFilter(sid){
+  const el=q('ledgerBranchFilter'); if(!el) return;
+  const cur=el.value;
+  const keys=new Set((ledger||[]).filter(l=>l.supplier_id===sid).map(l=>String(l.location_id||'')));
+  const opts=['<option value="">كل الفروع</option>'];
+  [...keys].filter(k=>k).forEach(k=>opts.push(`<option value="${k}">${esc(supplierLedgerBranchName(k))}</option>`));
+  if(keys.has('')) opts.push('<option value="__none__">غير مخصّص</option>');
+  el.innerHTML=opts.join('');
+  if(cur && [...el.options].some(o=>o.value===cur)) el.value=cur; else el.value='';
+}
 function renderLedger(){
   const sid=q('ledgerSupplier').value;
-  const rows = ledger.filter(l=>l.supplier_id===sid).sort((a,b)=> new Date(a.entry_date+'T00:00:00')-new Date(b.entry_date+'T00:00:00') || new Date(a.created_at)-new Date(b.created_at));
+  const bf=q('ledgerBranchFilter')?.value||'';
+  const all = ledger.filter(l=>l.supplier_id===sid);
+  /* شريط الرصيد لكل فرع — يُحسب على كل الحركات بغضّ النظر عن الفلتر */
+  const byBranch=new Map();
+  all.forEach(l=>{ const k=String(l.location_id||''); byBranch.set(k,(byBranch.get(k)||0)+(Number(l.credit||0)-Number(l.debit||0))); });
+  const sumEl=q('ledgerBranchSummary');
+  if(sumEl){
+    if(sid && byBranch.size>1){
+      sumEl.innerHTML=[...byBranch.entries()].sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]))
+        .map(([k,v])=>`<div class="card" style="box-shadow:none;padding:8px 12px;margin:0"><div class="mini">${esc(supplierLedgerBranchName(k))}</div><b>${money(v)}</b> ${badgeStatus(v)}</div>`).join('');
+    } else sumEl.innerHTML='';
+  }
+  /* الحركات — تحترم فلتر الفرع ('__none__' = غير مخصّص) */
+  const rows = all.filter(l=>{ if(!bf) return true; const k=String(l.location_id||''); return bf==='__none__' ? k==='' : k===bf; })
+    .sort((a,b)=> new Date(a.entry_date+'T00:00:00')-new Date(b.entry_date+'T00:00:00') || new Date(a.created_at)-new Date(b.created_at));
   let running=0;
-  const rendered = rows.map(l=>{running += Number(l.credit||0)-Number(l.debit||0); return `<tr><td>${esc(l.entry_date)}</td><td>${esc(typeLabel(l.entry_type))}</td><td>${esc(l.description||'')}</td><td>${money(l.debit)}</td><td>${money(l.credit)}</td><td><b>${money(running)}</b></td></tr>`}).reverse().join('');
+  const rendered = rows.map(l=>{running += Number(l.credit||0)-Number(l.debit||0); return `<tr><td>${esc(l.entry_date)}</td><td>${esc(typeLabel(l.entry_type))}</td><td>${esc(l.description||'')}</td><td>${esc(supplierLedgerBranchName(l.location_id))}</td><td>${money(l.debit)}</td><td>${money(l.credit)}</td><td><b>${money(running)}</b></td></tr>`}).reverse().join('');
   const bal = rows.reduce((a,l)=>a+Number(l.credit||0)-Number(l.debit||0),0);
   q('ledgerBalance').textContent=money(bal); q('ledgerStatus').innerHTML=badgeStatus(bal);
-  q('ledgerBody').innerHTML = sid ? (rendered || '<tr><td colspan="6">لا توجد حركات لهذا المورد.</td></tr>') : '<tr><td colspan="6">اختر المورد أولاً.</td></tr>';
+  q('ledgerBody').innerHTML = sid ? (rendered || '<tr><td colspan="7">لا توجد حركات لهذا المورد.</td></tr>') : '<tr><td colspan="7">اختر المورد أولاً.</td></tr>';
 }
 /* ═══ قائمة دفعات الزبائن (طلب المالك): عرض آخر 300 + تعديل/حذف للمدير عبر RPC ذرّية ═══ */
 function paymentSale(p){return sales.find(x=>x.id===p.sale_id);}
