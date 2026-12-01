@@ -23,7 +23,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="app.css?v=20261201-2015">
+<link rel="stylesheet" href="app.css?v=20261201-2319">
 </head>
 <body class="auth-locked">
   <header>
@@ -360,6 +360,7 @@
           <h2>تسجيل دفعة للمورد</h2>
           <form class="form" id="paymentForm">
             <div><label>المورد</label><select id="paymentSupplier" required></select></div>
+            <div><label>الفرع (حساب المورد)</label><select id="paymentBranch" required title="الفرع الذي تُقيَّد عليه الدفعة في كشف المورد"></select></div>
             <div><label>التاريخ</label><input id="paymentDate" type="date" required></div>
             <div><label>المبلغ</label><input id="paymentAmount" type="text" inputmode="decimal" required></div>
             <div><label>طريقة الدفع</label><select id="paymentMethod" onchange="selectDefaultSupplierPaymentAccount()"><option value="cash">نقدي</option><option value="bank_transfer">تحويل مصرفي</option><option value="card">بطاقة</option></select></div>
@@ -2161,6 +2162,6 @@ window.BarcodeCam = {
 
 </script>
 <!-- BCAM:END -->
-<script src="app.js?v=20261201-2015"></script>
+<script src="app.js?v=20261201-2319"></script>
 </body>
 </html>
