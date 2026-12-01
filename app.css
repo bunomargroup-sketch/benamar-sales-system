@@ -1178,6 +1178,7 @@ html[data-theme="dark"] .cat-row .count{color:#cbd5e1}
 #expensesQuick .exp-amt{white-space:nowrap;font-weight:800}
 #expensesQuick .exp-by{color:var(--muted);font-size:11.5px;white-space:nowrap}
 #expensesQuick .exp-notes{color:var(--muted);font-size:12px;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+td.list-notes{color:var(--muted);font-size:12px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #expensesQuick .exp-act{white-space:nowrap}
 #expensesQuick .ibtn{border:1px solid var(--border);background:var(--card);color:var(--muted);border-radius:8px;padding:3px 7px;cursor:pointer;line-height:1;display:inline-flex;align-items:center;vertical-align:middle}
 #expensesQuick .ibtn i{font-size:14px}
