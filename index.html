@@ -23,7 +23,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="app.css?v=20261202-1953">
+<link rel="stylesheet" href="app.css?v=20261202-2015">
 </head>
 <body class="auth-locked">
   <header>
@@ -506,9 +506,11 @@
                 <div class="totalBox"><span>المتبقي / دين</span><b id="saleBalance">0.00</b></div>
               </div>
               <div class="pos-payment-panel">
-                <div><label>كاش</label><input id="saleCashAmount" data-pay="cash" type="text" inputmode="decimal" value="0" onfocus="setActivePayInput(this)" oninput="updateSaleTotal()"></div>
-                <div><label>تحويل</label><input id="saleBankAmount" data-pay="bank" type="text" inputmode="decimal" value="0" onfocus="setActivePayInput(this)" oninput="updateSaleTotal()"></div>
-                <div><label>بطاقة</label><input id="saleCardAmount" data-pay="card" type="text" inputmode="decimal" value="0" onfocus="setActivePayInput(this)" oninput="updateSaleTotal()"></div>
+                <div class="pos-pay-amounts">
+                  <div><label>كاش</label><input id="saleCashAmount" data-pay="cash" type="text" inputmode="decimal" value="0" onfocus="setActivePayInput(this)" oninput="updateSaleTotal()"></div>
+                  <div><label>تحويل</label><input id="saleBankAmount" data-pay="bank" type="text" inputmode="decimal" value="0" onfocus="setActivePayInput(this)" oninput="updateSaleTotal()"></div>
+                  <div><label>بطاقة</label><input id="saleCardAmount" data-pay="card" type="text" inputmode="decimal" value="0" onfocus="setActivePayInput(this)" oninput="updateSaleTotal()"></div>
+                </div>
                 <div><label>خزينة الكاش</label><select id="saleCashAccount"></select></div>
                 <div><label>مصرف التحويل</label><select id="saleBankAccount"></select></div>
                 <div><label>حساب البطاقة</label><select id="saleCardAccount"></select></div>
@@ -2162,6 +2164,6 @@ window.BarcodeCam = {
 
 </script>
 <!-- BCAM:END -->
-<script src="app.js?v=20261202-1953"></script>
+<script src="app.js?v=20261202-2015"></script>
 </body>
 </html>

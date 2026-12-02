@@ -445,6 +445,9 @@
     #salePaymentScreen.pos-bottom-bar.payment-open{display:grid;position:fixed;inset:auto 16px 78px auto;width:min(460px,34vw);max-height:calc(100vh - 110px);overflow:auto;z-index:110;grid-template-columns:1fr;box-shadow:0 22px 70px rgba(2,6,23,.28);align-content:start}
     #salePaymentScreen.payment-open .payment-title,#salePaymentScreen.payment-open .pos-payment-note,#salePaymentScreen.payment-open .pos-mini-keypad{grid-column:1/-1}
     #salePaymentScreen.payment-open .pos-total-panel,#salePaymentScreen.payment-open .pos-payment-panel,#salePaymentScreen.payment-open .pos-save-panel{grid-template-columns:1fr}
+    /* مربعات الدفع الثلاثة (كاش/تحويل/بطاقة) في صفّ واحد */
+    #salePaymentScreen .pos-pay-amounts{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-items:end}
+    #salePaymentScreen .pos-pay-amounts input{text-align:center}
     #salePaymentScreen.payment-open .quick-pay-buttons{grid-template-columns:1fr 1fr}
     #paymentBackdrop.show{display:none!important}
     @media(max-width:1200px){#salePaymentScreen.pos-bottom-bar.payment-open{width:min(420px,46vw)}}
