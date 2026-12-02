@@ -7,7 +7,7 @@ document.addEventListener('DOMContentLoaded',applyThemeIcon);
 
 
 const APP_CONFIG={businessName:'مجموعة بن عمر',tagline:'نظام بيع ومخزون',currency:'د.ل',lowStockThreshold:2,transferMinQtyDefault:1,marginRedBelow:5,marginOrangeBelow:15,marginYellowBelow:30,supabaseUrl:'https://kkqbkumobeimwuscxztu.supabase.co',supabaseKey:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtrcWJrdW1vYmVpbXd1c2N4enR1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3Nzc0NDAsImV4cCI6MjA5NzM1MzQ0MH0.5hUmVo-RSW_XVrW8XvJZP7_RoRHoxR0Sl0AxplOMwH0'};
-const APP_BUILD='b20261202-1917';
+const APP_BUILD='b20261202-1953';
 function loadLocalConfig(){try{Object.assign(APP_CONFIG,JSON.parse(localStorage.getItem('posAppConfig')||'{}'));}catch(e){}}
 function persistLocalConfig(){ try{ localStorage.setItem('posAppConfig',JSON.stringify({businessName:APP_CONFIG.businessName,tagline:APP_CONFIG.tagline,currency:APP_CONFIG.currency,lowStockThreshold:APP_CONFIG.lowStockThreshold,transferMinQtyDefault:APP_CONFIG.transferMinQtyDefault,marginRedBelow:APP_CONFIG.marginRedBelow,marginOrangeBelow:APP_CONFIG.marginOrangeBelow,marginYellowBelow:APP_CONFIG.marginYellowBelow,customBrands:APP_CONFIG.customBrands||[],customModels:APP_CONFIG.customModels||[],customColors:APP_CONFIG.customColors||[]})); }catch(e){} }
 function _pickGeneralCfg(v){ const o={}; ['businessName','tagline','currency'].forEach(k=>{ if(typeof v[k]==='string'&&v[k].trim()) o[k]=v[k]; }); ['lowStockThreshold','transferMinQtyDefault','marginRedBelow','marginOrangeBelow','marginYellowBelow'].forEach(k=>{ if(v[k]!=null&&!isNaN(Number(v[k]))) o[k]=Number(v[k]); }); return o; }
@@ -322,6 +322,44 @@ function toast(msg,type='info'){
   t.innerHTML=`<i class="ti ${icons[type]||icons.info}" style="color:${colors[type]||colors.info};margin-inline-end:8px;vertical-align:middle"></i>${esc(msg)}`;
   t.style.display='block'; clearTimeout(t._t); t._t=setTimeout(()=>t.style.display='none', type==='error'?6000:3500);
 }
+/* ═══ نافذة تأكيد/تنبيه منسّقة موحّدة — تحلّ محل confirm/alert المتصفح الأصليّين ═══
+   uiConfirm(msg,opts)→Promise<bool> · uiAlert(msg,opts)→Promise<true>
+   Enter = موافق · Esc / نقر الخلفية = إلغاء · تدعم أسطر \n · تعلو كل النوافذ. */
+function uiDialog(opts){
+  opts=opts||{};
+  const isAlert=!!opts.alert;
+  return new Promise(resolve=>{
+    const ov=document.createElement('div');
+    ov.className='ui-dialog-overlay';
+    const card=document.createElement('div');
+    card.className='ui-dialog'; card.setAttribute('role','dialog'); card.setAttribute('aria-modal','true');
+    const title=opts.title||(isAlert?'تنبيه':'تأكيد');
+    const okText=opts.okText||'موافق', cancelText=opts.cancelText||'إلغاء';
+    const msgHtml=esc(String(opts.message==null?'':opts.message)).replace(/\n/g,'<br>');
+    card.innerHTML=
+      '<div class="ui-dialog-title">'+esc(title)+'</div>'+
+      '<div class="ui-dialog-msg">'+msgHtml+'</div>'+
+      '<div class="ui-dialog-actions">'+
+        '<button type="button" class="btn ui-dialog-ok">'+esc(okText)+'</button>'+
+        (isAlert?'':'<button type="button" class="btn secondary ui-dialog-cancel">'+esc(cancelText)+'</button>')+
+      '</div>'+
+      '<div class="ui-dialog-hint">'+(isAlert?('Enter · '+esc(okText)):('Enter · '+esc(okText)+' &nbsp;·&nbsp; Esc · '+esc(cancelText)))+'</div>';
+    ov.appendChild(card); document.body.appendChild(ov);
+    let done=false;
+    function finish(val){ if(done)return; done=true; document.removeEventListener('keydown',onKey,true); ov.remove(); resolve(val); }
+    function onKey(e){
+      if(e.key==='Enter'){ e.preventDefault(); e.stopPropagation(); finish(true); }
+      else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); finish(isAlert?true:false); }
+    }
+    document.addEventListener('keydown',onKey,true);
+    card.querySelector('.ui-dialog-ok').onclick=()=>finish(true);
+    const cx=card.querySelector('.ui-dialog-cancel'); if(cx) cx.onclick=()=>finish(false);
+    ov.addEventListener('mousedown',e=>{ if(e.target===ov) finish(isAlert?true:false); });
+    requestAnimationFrame(()=>{ ov.classList.add('show'); try{card.querySelector('.ui-dialog-ok').focus();}catch(_){} });
+  });
+}
+function uiConfirm(message,opts){ return uiDialog(Object.assign({message:message},opts||{})); }
+function uiAlert(message,opts){ return uiDialog(Object.assign({message:message,alert:true},opts||{})); }
 function friendlyError(err){
   const m=String(err&&err.message||err||'');
   if(/Failed to fetch|NetworkError/i.test(m)) return 'تعذّر الاتصال بالخادم — تحقّق من الإنترنت';
@@ -1127,7 +1165,7 @@ async function offlineQueueSyncNow(key){
 async function offlineQueueForceRetry(key){
   if(!isManager()){toast('هذه الخطوة للمدير فقط','warn');return;}
   const it=await offQueueGet(key); if(!it) return;
-  if(!confirm('إعادة إرسال الفاتورة مع تجاوز فحص المخزون؟\nسيُسمح للكمية بالنزول تحت الصفر إن لزم (قرار إداري يُسجَّل في سجل التدقيق).'))return;
+  if(!await uiConfirm('إعادة إرسال الفاتورة مع تجاوز فحص المخزون؟\nسيُسمح للكمية بالنزول تحت الصفر إن لزم (قرار إداري يُسجَّل في سجل التدقيق).'))return;
   it.status='pending'; it.force=true; it.error=null; it.next_try_at=0;
   await offQueuePut(it);
   logAction('offline_sale_force_retry','pos_offline_queue',it.temp_id,'إعادة إرسال إدارية مع تجاوز فحص المخزون');
@@ -1139,7 +1177,7 @@ async function offlineQueueDelete(key){
   const it=await offQueueGet(key); if(!it) return;
   if(it.status!=='review'){toast('لا يمكن حذف فاتورة لم يرفضها الخادم — قد تكون وصلت بالفعل','warn');return;}
   const d=it.display||{};
-  if(!confirm(`حذف نهائي للفاتورة المحلية (${money(d.total)} ${APP_CONFIG.currency} — ${d.customer_name||'زبون نقدي'})؟\nالخادم رفضها ولم تُسجَّل في قاعدة البيانات. سيُعاد المخزون المخصوم محليًا.`))return;
+  if(!await uiConfirm(`حذف نهائي للفاتورة المحلية (${money(d.total)} ${APP_CONFIG.currency} — ${d.customer_name||'زبون نقدي'})؟\nالخادم رفضها ولم تُسجَّل في قاعدة البيانات. سيُعاد المخزون المخصوم محليًا.`))return;
   removeOfflineSaleLocally(it);
   await offQueueDelete(it.key);
   queueServerMarker(it,'deleted'); /* المرآة (0106): القرار يُغلق السجل على الخادم */
@@ -1238,7 +1276,7 @@ async function offlineQueueResolveRemote(tempId,resolution){
   const msg=resolution==='force_retry'
     ?'إعادة إرسال الفاتورة مع تجاوز فحص المخزون؟\nسيُسمح للكمية بالنزول تحت الصفر إن لزم (قرار إداري يُسجَّل في سجل التدقيق).'
     :'حذف نهائي لهذه الفاتورة المرفوضة (لم تُسجَّل على الخادم قط)؟';
-  if(!confirm(msg))return;
+  if(!await uiConfirm(msg))return;
   try{
     const r=await rpc('pos_offline_queue_resolve',{p_temp_id:tempId,p_resolution:resolution,p_user_identifier:appUser?.identifier||''});
     if(r&&r.ok===false) toast('فشلت العملية: '+(r.error||''),'error');
@@ -1250,26 +1288,16 @@ async function offlineQueueResolveRemote(tempId,resolution){
    يظهر عندما تُفعِّل service worker نسخة أحدث من نسخة الصفحة العاملة.
    لا إعادة تحميل تلقائية أبداً — إن وُجدت فاتورة غير محفوظة يُشترط تأكيد المستخدم. */
 let __updateBarShown=false;
-function showUpdateBar(build){
+async function showUpdateBar(build){
   if(__updateBarShown) return; __updateBarShown=true;
-  const bar=document.createElement('div');
-  bar.id='swUpdateBar';
-  bar.style.cssText='position:fixed;bottom:0;inset-inline:0;z-index:9999;background:#0f2a5f;color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;justify-content:center;font-weight:700;box-shadow:0 -6px 24px rgba(2,6,23,.35)';
-  bar.innerHTML='<span>🔄 صدر تحديث للنظام'+(build?(' — إصدار '+esc(String(build))):'')+'</span>';
-  const btn=document.createElement('button');
-  btn.textContent='أعد التحميل الآن';
-  btn.style.cssText='background:#fff;color:#0f2a5f;border:0;border-radius:8px;padding:8px 18px;font:inherit;font-weight:800;cursor:pointer';
-  btn.onclick=()=>{
-    if(typeof saleHasContent==='function' && saleHasContent() && !confirm('يوجد فاتورة بيع غير محفوظة — إعادة التحميل ستفقدها. متابعة؟')) return;
-    location.reload();
-  };
-  const later=document.createElement('button');
-  later.textContent='لاحقاً';
-  later.style.cssText='background:transparent;color:#c7d2fe;border:1px solid #c7d2fe;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer';
-  later.onclick=()=>{ bar.remove(); __updateBarShown=false; };
-  bar.appendChild(btn); bar.appendChild(later);
-  document.body.appendChild(bar);
-  try{toast('صدر تحديث للنظام — اضغط «أعد التحميل» عندما تنتهي من الفاتورة الحالية','info');}catch(e){}
+  const ok=await uiDialog({
+    title:'🔄 صدر تحديث للنظام',
+    message:'يوجد إصدار جديد من المنظومة'+(build?(' (إصدار '+String(build)+')'):'')+'.\nأعد التحميل لتطبيقه. إن كانت لديك فاتورة غير محفوظة فاحفظها أولاً.',
+    okText:'أعد التحميل الآن', cancelText:'لاحقاً'
+  });
+  if(!ok){ __updateBarShown=false; return; }
+  if(typeof saleHasContent==='function' && saleHasContent() && !(await uiConfirm('يوجد فاتورة بيع غير محفوظة — إعادة التحميل ستفقدها. متابعة؟'))){ __updateBarShown=false; return; }
+  location.reload();
 }
 if('serviceWorker' in navigator && navigator.serviceWorker && typeof navigator.serviceWorker.addEventListener==='function'){
   navigator.serviceWorker.addEventListener('message',ev=>{
@@ -2451,7 +2479,7 @@ async function changeUserCredentials(oldId){
   if(newCode && newCode.length<6){toast('الكود الجديد قصير — 6 أحرف على الأقل','warn');return;}
   const idChanged=newId && newId!==oldId;
   if(!idChanged && !newCode){toast('لم يتم إدخال أي تغيير','warn');return;}
-  if(!confirm('تأكيد تغيير بيانات الدخول للمستخدم '+oldId+'؟\n'+(idChanged?('• المعرّف الجديد: '+newId+'\n'):'')+(newCode?'• كود دخول جديد: نعم\n':'')+'\nالمستخدم المعني يجب أن يخرج من النظام ويدخل من جديد.')) return;
+  if(!await uiConfirm('تأكيد تغيير بيانات الدخول للمستخدم '+oldId+'؟\n'+(idChanged?('• المعرّف الجديد: '+newId+'\n'):'')+(newCode?'• كود دخول جديد: نعم\n':'')+'\nالمستخدم المعني يجب أن يخرج من النظام ويدخل من جديد.')) return;
   try{
     showLoading(true);
     await rpc('update_app_user_credentials',{p_old_identifier:oldId,p_new_identifier:idChanged?newId:null,p_new_code:newCode||null});
@@ -2639,7 +2667,7 @@ async function addCarryException(){
 }
 async function removeCarryException(id){
   if(!isManager()){toast('الاستثناءات للمدير فقط','warn');return;}
-  if(!confirm('إلغاء هذا الاستثناء وإرجاع التصنيف إلى الوضع التلقائي؟')) return;
+  if(!await uiConfirm('إلغاء هذا الاستثناء وإرجاع التصنيف إلى الوضع التلقائي؟')) return;
   if(window.__busy) return; window.__busy=true;
   try{
     showLoading(true);
@@ -3675,9 +3703,9 @@ function renderPriceCheckerCarts(){
   const rows=(priceCheckerCarts||[]).filter(c=>!term||normText([c.customer_name,c.customer_phone,c.owner_identifier].join(' ')).includes(term));
   q('priceCheckerCartsBody').innerHTML=rows.map(c=>{const items=Array.isArray(c.items)?c.items:[]; return `<tr><td>${esc(c.customer_name||'زبون نقدي')}</td><td class="ltr">${esc(c.customer_phone||'')}</td><td>${esc(c.owner_identifier||'')}</td><td>${items.length}</td><td><b>${money(c.total)}</b></td><td>${esc((c.updated_at||'').replace('T',' ').slice(0,19))}</td><td><button class="btn secondary" type="button" onclick="loadPriceCheckerCart('${c.id}')">فتح</button></td></tr>`}).join('')||'<tr><td colspan="7">لا توجد سلات مفتوحة.</td></tr>';
 }
-function loadPriceCheckerCart(id){
+async function loadPriceCheckerCart(id){
   const c=(priceCheckerCarts||[]).find(x=>x.id===id); if(!c)return;
-  if(saleHasContent()&&!confirm('سيتم استبدال الفاتورة الحالية بهذه السلة. متابعة؟'))return;
+  if(saleHasContent()&&!await uiConfirm('سيتم استبدال الفاتورة الحالية بهذه السلة. متابعة؟'))return;
   suppressSaleDraftSave=true;
   sourcePriceCheckerCartId=id;
   openTab('sales');
@@ -4133,7 +4161,7 @@ function productStockSummaryText(code,mode='all'){
 
 ${lines.join(String.fromCharCode(10))||'لا يوجد رصيد مخزون مسجل لهذا الصنف.'}`;
 }
-function showProductStockSummary(code,mode='all'){setTimeout(()=>alert(productStockSummaryText(code,mode)),50);}
+function showProductStockSummary(code,mode='all'){setTimeout(()=>uiAlert(productStockSummaryText(code,mode)),50);}
 function viewProductFromCode(code){selectedProductCode=code; setTimeout(()=>viewSelectedProduct(),50);}
 
 function renderSuppliers(){
@@ -4382,7 +4410,7 @@ async function deleteDupePayment(i,side){
   const d=dupPaymentsCache[i]; if(!d)return;
   const r=d[side==='mig'?'mig':'nw']; if(!r)return;
   const c=customers.find(x=>x.id===d.cust);
-  if(!confirm(`حذف نهائي للدفعة: ${money(r.p.amount)} ${APP_CONFIG.currency} من ${c?.name||''} (فاتورة ${r.sl.invoice_no||String(r.sl.id).slice(0,8)})؟\nسيُعاد المبلغ إلى رصيد الفاتورة والزبون وتُعكس الحركة المالية — لا رجوع.`))return;
+  if(!await uiConfirm(`حذف نهائي للدفعة: ${money(r.p.amount)} ${APP_CONFIG.currency} من ${c?.name||''} (فاتورة ${r.sl.invoice_no||String(r.sl.id).slice(0,8)})؟\nسيُعاد المبلغ إلى رصيد الفاتورة والزبون وتُعكس الحركة المالية — لا رجوع.`))return;
   try{
     showLoading(true);
     const {ok,data}=await rpc('admin_delete_sale_payment',{p_payment_id:r.p.id,p_user_identifier:appUser?.identifier||''});
@@ -4588,7 +4616,7 @@ async function deleteCustomerPaymentAdmin(paymentId){
   if(!isManager()){toast('حذف الدفعات للمدير فقط','warn');return;}
   const p=(salePayments||[]).find(x=>x.id===paymentId); if(!p)return;
   const sl=paymentSale(p), c=customers.find(x=>x.id===sl?.customer_id);
-  if(!confirm(`حذف نهائي للدفعة: ${money(p.amount)} ${APP_CONFIG.currency} — ${c?.name||''} (فاتورة ${sl?.invoice_no||''} — ${p.payment_date||''})؟\nيُعاد المبلغ إلى رصيد الفاتورة وكشف الزبون وتُعكس الحركة من الخزينة — لا رجوع.`))return;
+  if(!await uiConfirm(`حذف نهائي للدفعة: ${money(p.amount)} ${APP_CONFIG.currency} — ${c?.name||''} (فاتورة ${sl?.invoice_no||''} — ${p.payment_date||''})؟\nيُعاد المبلغ إلى رصيد الفاتورة وكشف الزبون وتُعكس الحركة من الخزينة — لا رجوع.`))return;
   try{
     showLoading(true);
     await rpc('admin_delete_sale_payment',{p_payment_id:paymentId,p_user_identifier:appUser?.identifier||''});
@@ -4771,7 +4799,7 @@ function renderPayments(){
 async function revertPurchaseEmbeddedPayment(purchaseId, amount, docNo){
   if(!isManager()){toast('هذه العملية للمدير وحده','warn');return;}
   if(!purchaseId) return;
-  if(!confirm(`تصفير الدفعة المضمَّنة: ${money(amount)} ${APP_CONFIG.currency} — ${docNo||''}؟\nيُصفَّر مدفوع الفاتورة وتُمحى حركة الخزينة وقيد كشف المورد، ويُحذف سطرها من الشيت في الدورة الساعية. لا رجوع.`))return;
+  if(!await uiConfirm(`تصفير الدفعة المضمَّنة: ${money(amount)} ${APP_CONFIG.currency} — ${docNo||''}؟\nيُصفَّر مدفوع الفاتورة وتُمحى حركة الخزينة وقيد كشف المورد، ويُحذف سطرها من الشيت في الدورة الساعية. لا رجوع.`))return;
   try{
     showLoading(true);
     const res=await rpc('pos_purchase_embedded_payment_revert',{p_purchase_id:purchaseId,p_user_identifier:appUser?.identifier||''});
@@ -4838,7 +4866,7 @@ async function deleteSupplierPaymentAdmin(paymentId){
   if(!isManager()){toast('حذف الدفعات للمدير فقط','warn');return;}
   const p=(payments||[]).find(x=>x.id===paymentId); if(!p)return;
   const s=suppliers.find(x=>x.id===p.supplier_id);
-  if(!confirm(`حذف نهائي للدفعة: ${money(p.amount)} ${APP_CONFIG.currency} — ${s?.name||''} (${p.payment_date||''})؟\nتُمحى من الخزينة وكشف المورد نهائياً — لا رجوع.`))return;
+  if(!await uiConfirm(`حذف نهائي للدفعة: ${money(p.amount)} ${APP_CONFIG.currency} — ${s?.name||''} (${p.payment_date||''})؟\nتُمحى من الخزينة وكشف المورد نهائياً — لا رجوع.`))return;
   try{
     showLoading(true);
     await rpc('admin_delete_supplier_payment',{p_payment_id:paymentId,p_user_identifier:appUser?.identifier||''});
@@ -4968,7 +4996,7 @@ async function saveSupplierPaymentAllocate(){
       : `التوزيع ${money(sum)} أكبر من مبلغ الدفعة ${money(cap)}`,'warn');
     return;
   }
-  if(!lines.length && !confirm('لا سطر موزَّع: ستُفرَّغ توزيعات هذه الدفعة ويعود المال كله «على الحساب». متابعة؟')) return;
+  if(!lines.length && !await uiConfirm('لا سطر موزَّع: ستُفرَّغ توزيعات هذه الدفعة ويعود المال كله «على الحساب». متابعة؟')) return;
   try{
     showLoading(true);
     const res=await rpc('pos_allocate_supplier_payment',{p_payment_id:spaPayId,p_lines:lines});
@@ -5275,7 +5303,7 @@ function purchaseListAction(kind){
 }
 async function deletePurchase(id){
   const p=purchases.find(x=>x.id===id); if(!p)return;
-  if(!confirm(`حذف نهائي لفاتورة الشراء: ${p.purchase_no||id.slice(0,8)} — ${money(p.total)} ${APP_CONFIG.currency}؟
+  if(!await uiConfirm(`حذف نهائي لفاتورة الشراء: ${p.purchase_no||id.slice(0,8)} — ${money(p.total)} ${APP_CONFIG.currency}؟
 سيُعكس المخزون ودين المورد — لا رجوع.`))return;
   try{
     showLoading(true);
@@ -5446,7 +5474,7 @@ async function deleteStockTransfer(id){
   if(!isManager()){toast('حذف تحويلات المخزون للمدير والمبرمج فقط','warn');return;} /* (0159) parity */
   const t=transfers.find(x=>x.id===id); if(!t){toast('لم يتم العثور على التحويل','warn');return;}
   const from=locations.find(l=>l.id===t.from_location_id)?.name||'', to=locations.find(l=>l.id===t.to_location_id)?.name||'';
-  if(!confirm(`حذف تحويل مخزون من «${from}» إلى «${to}» بتاريخ ${t.transfer_date}؟\nسيُعكس أثره على مخزون الطرفين ويُحذف المستند وبنوده وحركاته في نفس المعاملة — لا رجوع.`))return;
+  if(!await uiConfirm(`حذف تحويل مخزون من «${from}» إلى «${to}» بتاريخ ${t.transfer_date}؟\nسيُعكس أثره على مخزون الطرفين ويُحذف المستند وبنوده وحركاته في نفس المعاملة — لا رجوع.`))return;
   if(window.__busy) return; window.__busy=true;
   try{
     showLoading(true);
@@ -6603,7 +6631,7 @@ async function deleteReturnAdmin(id){
   const r=saleReturns.find(x=>x.id===id); if(!r){toast('لم يوجد مستند المرتجع','warn');return;}
   const orig=sales.find(x=>x.id===r.sale_id);
   const short=String(id).slice(0,8);
-  if(!confirm(`حذف نهائي للمرتجع ${short} على فاتورة ${orig?.invoice_no||'—'} بقيمة ${money(r.total)}؟\nستتم: خصم كمياته من المخزون، عكس أثره على الدين/المال، وإزالة المستند نهائياً.`))return;
+  if(!await uiConfirm(`حذف نهائي للمرتجع ${short} على فاتورة ${orig?.invoice_no||'—'} بقيمة ${money(r.total)}؟\nستتم: خصم كمياته من المخزون، عكس أثره على الدين/المال، وإزالة المستند نهائياً.`))return;
   const typed=prompt(`للتأكيد اكتب: ${short}`); if(typed===null) return;
   if(String(typed).trim()!==short){toast('الرمز غير مطابق — لم يتم الحذف','warn');return;}
   if(window.__busy)return; window.__busy=true;
@@ -6970,7 +6998,7 @@ function createTransferFromSuggestions(){
   sgSelected.clear(); sgUpdateSelectedInfo();
 }
 async function dismissSuggestion(code,toLoc){
-  if(!confirm('تجاهل الاقتراحات بنقل «'+code+'» إلى هذا الفرع لمدة 30 يومًا؟'))return;
+  if(!await uiConfirm('تجاهل الاقتراحات بنقل «'+code+'» إلى هذا الفرع لمدة 30 يومًا؟'))return;
   try{
     await api('pos_suggestion_dismissals',{method:'POST',body:{product_code:code,to_location_id:toLoc,dismissed_until:new Date(Date.now()+SG_DISMISS_DAYS*864e5).toISOString(),dismissed_by:appUser?.identifier||''}});
     sgDismissals=await api('pos_suggestion_dismissals',{qs:'?select=*&order=dismissed_until.desc&limit=1000'})||[];
@@ -7677,7 +7705,7 @@ async function openSaleForEdit(id){
   }
   /* (0161) لا نمسح فاتورة على الشاشة بلا سؤال (كانت تختفي بلا أثر) */
   if(typeof saleHasContent==='function' && saleHasContent() && String(editingSaleId||'')!==String(id)
-     && !confirm('يوجد فاتورة على الشاشة. فتح هذه الفاتورة للتعديل سيستبدلها — هل تريد المتابعة؟')) return;
+     && !await uiConfirm('يوجد فاتورة على الشاشة. فتح هذه الفاتورة للتعديل سيستبدلها — هل تريد المتابعة؟')) return;
   try{
     showLoading(true);
     const rows=await api('pos_sale_items',{qs:`?select=*&sale_id=eq.${id}&order=created_at.asc`});
@@ -8193,7 +8221,7 @@ async function deleteSale(id){
   if(sl.offline_pending){toast('فاتورة محلية بانتظار المزامنة — أدِرها من مؤشر الطابور أعلى الشاشة','warn');return;}
   const inv=sl.invoice_no||String(id).slice(0,8);
   const cust=customers.find(x=>x.id===sl.customer_id);
-  if(!confirm(`حذف نهائي لفاتورة البيع رقم ${inv}؟\nالتاريخ: ${sl.sale_date} — الإجمالي: ${money(sl.total)} ${APP_CONFIG.currency} — الزبون: ${cust?.name||'زبون نقدي'}\nسيتم إرجاع المخزون وإلغاء كل آثارها المالية. لا يمكن التراجع.`))return;
+  if(!await uiConfirm(`حذف نهائي لفاتورة البيع رقم ${inv}؟\nالتاريخ: ${sl.sale_date} — الإجمالي: ${money(sl.total)} ${APP_CONFIG.currency} — الزبون: ${cust?.name||'زبون نقدي'}\nسيتم إرجاع المخزون وإلغاء كل آثارها المالية. لا يمكن التراجع.`))return;
   const typed=prompt(`للتأكيد النهائي اكتب رقم الفاتورة كما هو:\n${inv}`,''); if(typed===null)return;
   if(String(typed).trim()!==String(inv)){toast('رقم الفاتورة غير مطابق — لم يتم الحذف','warn');return;}
   if(window.__busy)return; window.__busy=true;
@@ -8267,7 +8295,7 @@ async function deleteProforma(id){
   const pr=proformas.find(x=>x.id===id); if(!pr){toast('لم توجد الفاتورة المبدئية','warn');return;}
   const mine=String(pr.created_by||'')===String(appUser?.identifier||'');
   if(!(isManager()||isProgrammer()||mine)){toast('حذف المبدئية متاح لمن أنشأها أو المدير أو المبرمج فقط','warn');return;}
-  if(!confirm(`حذف الفاتورة المبدئية «${pr.proforma_no||pr.id.slice(0,8)}» نهائياً؟\nمستند عرض سعر فقط — لا أثر على المخزون ولا على المبيعات.`)) return;
+  if(!await uiConfirm(`حذف الفاتورة المبدئية «${pr.proforma_no||pr.id.slice(0,8)}» نهائياً؟\nمستند عرض سعر فقط — لا أثر على المخزون ولا على المبيعات.`)) return;
   if(window.__busy)return;window.__busy=true;
   try{
     showLoading(true);
@@ -8288,7 +8316,7 @@ async function convertProformaToSale(id){
   if(__saleTabId){toast('أكمل أو أغلق الفاتورة المفتوحة قبل تحويل المبدئية','warn');return;}
   /* (0161) التحويل يستبدل ما على شاشة البيع — لا يفعله بلا سؤال */
   if(typeof saleHasContent==='function' && saleHasContent()
-     && !confirm('يوجد فاتورة بيع على الشاشة. تحويل المبدئية سيستبدلها — هل تريد المتابعة؟')) return;
+     && !await uiConfirm('يوجد فاتورة بيع على الشاشة. تحويل المبدئية سيستبدلها — هل تريد المتابعة؟')) return;
   try{showLoading(true); const pr=proformas.find(x=>x.id===id)||(await api('pos_proformas',{qs:`?select=*&id=eq.${id}&limit=1`}))[0]; const rows=await api('pos_proforma_items',{qs:`?select=*&proforma_id=eq.${id}&order=created_at.asc`}); openTab('sales'); resetSaleForm(); q('saleLocation').value=pr.location_id||''; q('saleCustomer').value=pr.customer_id||''; q('saleNewCustomerName').value=pr.customer_name||''; q('saleNewCustomerPhone').value=pr.customer_phone||''; q('saleNotes').value='من فاتورة مبدئية '+(pr.proforma_no||pr.id.slice(0,8)); q('saleDiscount').value=Number(pr.discount||0); q('saleItemsBody').innerHTML=''; rows.forEach(it=>addSaleRow({product_code:it.product_code,product_name:it.product_name,qty:it.qty,unit_price:it.unit_price,line_discount:it.line_discount,discount_text:it.discount_text})); updateSaleTotal(); await api('pos_proformas',{method:'PATCH',qs:`?id=eq.${id}`,body:{status:'converted'}}).catch(()=>{}); toast('تم فتح الفاتورة في شاشة البيع، راجع الدفع ثم احفظ البيع');}catch(e){console.error(e);toast('خطأ في تحويل المبدئية إلى بيع: '+e.message)}finally{showLoading(false);window.__busy=false}}
 
 
@@ -8729,8 +8757,8 @@ function saleModalOpen(){return !!document.querySelector('#saleProductPickerModa
 
 
 
-document.querySelectorAll('nav button').forEach(btn=>btn.addEventListener('click',()=>{
-  if(q('sales')?.classList.contains('active') && btn.dataset.tab!=='sales' && !__saleTabId && saleHasContent() && !confirm('يوجد فاتورة بيع غير محفوظة. هل تريد مغادرة الشاشة وفقدانها؟')) return;
+document.querySelectorAll('nav button').forEach(btn=>btn.addEventListener('click',async()=>{
+  if(q('sales')?.classList.contains('active') && btn.dataset.tab!=='sales' && !__saleTabId && saleHasContent() && !await uiConfirm('يوجد فاتورة بيع غير محفوظة. هل تريد مغادرة الشاشة وفقدانها؟')) return;
   document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
   /* (0090) الشاشة المفتوحة في نافذة عائمة تبقى ظاهرة: نزع active عنها كان يُفرغها */
   document.querySelectorAll('.section').forEach(s=>{ if(!s.classList.contains('in-window')) s.classList.remove('active'); });
@@ -9157,9 +9185,9 @@ async function restoreSaleDraft(d){
   suppressSaleDraftSave=false;
   return true;
 }
-function resetSaleFormWithConfirm(){
+async function resetSaleFormWithConfirm(){
   if(__saleTabId){ closeCurrentSaleTab(); return; }
-  if(saleHasContent() && !confirm('يوجد أصناف في الفاتورة. هل تريد تفريغها وبدء فاتورة جديدة؟')) return;
+  if(saleHasContent() && !await uiConfirm('يوجد أصناف في الفاتورة. هل تريد تفريغها وبدء فاتورة جديدة؟')) return;
   clearDraftKey('sale'); resetSaleForm();
 }
 /* ═══════════════════════════════════════════════════════════════════
@@ -9315,9 +9343,9 @@ async function openSaleTab(id){
     __saleTabSwitching=false; toast('تعذّر فتح الفاتورة — المسودات لا تزال محفوظة في الشريط','error'); renderSaleTabs();
   }
 }
-function closeCurrentSaleTab(){
+async function closeCurrentSaleTab(){
   if(!__saleTabId || !saleTabsReady()) return;
-  if(!confirm('إغلاق هذه الفاتورة غير المحفوظة وحذف مسودتها؟ لا يؤثر ذلك على الفواتير الأخرى.')) return;
+  if(!await uiConfirm('إغلاق هذه الفاتورة غير المحفوظة وحذف مسودتها؟ لا يؤثر ذلك على الفواتير الأخرى.')) return;
   if(!saveSaleTabNow()) return;
   const tabs=readSaleTabs().filter(t=>t.id!==__saleTabId);
   if(!saveSaleTabs(tabs,__saleTabsRaw)) return;
@@ -10039,7 +10067,7 @@ function editEmployee(id){
 async function toggleEmployeeActive(id){
   const e=employees.find(x=>x.id===id); if(!e) return;
   const stopping=e.active!==false;
-  if(!confirm(stopping?`إيقاف «${e.name}»؟ لن يظهر في قائمة دفع المرتبات — كل تاريخه يبقى محفوظاً.`:`تنشيط «${e.name}»؟`)) return;
+  if(!await uiConfirm(stopping?`إيقاف «${e.name}»؟ لن يظهر في قائمة دفع المرتبات — كل تاريخه يبقى محفوظاً.`:`تنشيط «${e.name}»؟`)) return;
   if(window.__busy) return; window.__busy=true;
   try{
     showLoading(true);
@@ -10257,7 +10285,7 @@ function resetTreasuryTransferForm(){
 async function deleteTreasuryTransfer(id){
   if(!canEditTreasuryTransfer()){toast('الحذف للمدير والمبرمج والمحاسب فقط','warn');return;}
   const t=treasuryTransfers.find(x=>x.id===id); if(!t){toast('لم يتم العثور على التحويل','warn');return;}
-  if(!confirm(`حذف تحويل ${money(t.amount)} ${APP_CONFIG.currency} من «${financeAccountName(t.from_account_id)}» إلى «${financeAccountName(t.to_account_id)}» بتاريخ ${t.transfer_date}؟\nسيُحذف فرداه (الخروج من المصدر والدخول إلى الوجهة) معه في نفس المعاملة فلا يتأثر صافي أي خزينة.`))return;
+  if(!await uiConfirm(`حذف تحويل ${money(t.amount)} ${APP_CONFIG.currency} من «${financeAccountName(t.from_account_id)}» إلى «${financeAccountName(t.to_account_id)}» بتاريخ ${t.transfer_date}؟\nسيُحذف فرداه (الخروج من المصدر والدخول إلى الوجهة) معه في نفس المعاملة فلا يتأثر صافي أي خزينة.`))return;
   if(window.__busy) return; window.__busy=true;
   try{
     showLoading(true);
@@ -10734,7 +10762,7 @@ q('expenseEditForm')?.addEventListener('submit',async e=>{
 async function deleteExpense(id){
   if(!isManager()){toast('الحذف للمدير فقط','warn');return;}
   const x=expensesListCache.find(e=>e.id===id)||expenses.find(e=>e.id===id); if(!x){toast('لم يتم العثور على المصروف','warn');return;}
-  if(!confirm(`حذف المصروف "${x.title}" بمبلغ ${money(x.amount)} ${APP_CONFIG.currency}؟\nسيُحذف مع حركته المالية في نفس المعاملة فيعود المبلغ لرصيد الخزينة.`))return;
+  if(!await uiConfirm(`حذف المصروف "${x.title}" بمبلغ ${money(x.amount)} ${APP_CONFIG.currency}؟\nسيُحذف مع حركته المالية في نفس المعاملة فيعود المبلغ لرصيد الخزينة.`))return;
   if(window.__busy) return; window.__busy=true;
   try{
     showLoading(true);
@@ -11080,7 +11108,7 @@ async function sendSalariesToSheet(){
 }
 function showSalarySkipped(list){
   const lines=[...new Set((list||[]).map(s=>`${s.employee||'—'} — ${s.reason||''}`))];
-  if(lines.length) alert('لم يُرسَل شيء لهؤلاء:\n'+lines.join('\n')+'\n\nاملأ «اسم الشيت» من جدول الموظفين (كما هو مكتوب في عمود J) ثم أعد المحاولة. لا يُخمَّن الاسم أبداً.');
+  if(lines.length) uiAlert('لم يُرسَل شيء لهؤلاء:\n'+lines.join('\n')+'\n\nاملأ «اسم الشيت» من جدول الموظفين (كما هو مكتوب في عمود J) ثم أعد المحاولة. لا يُخمَّن الاسم أبداً.');
 }
 
 /* ── الصلاحيات: نفس قواعد المصاريف، والخادم يتحقق مرة أخرى ─────────── */
@@ -11286,7 +11314,7 @@ async function deleteSalaryPayment(id){
   const x=salaryListCache.find(e=>e.id===id)||(salaryPayments||[]).find(e=>e.id===id);
   if(!x){ toast('لم يتم العثور على الدفعة','warn'); return; }
   const emp=(employees||[]).find(e=>e.id===x.employee_id)?.name||'موظف';
-  if(!confirm(`حذف دفعة مرتب ${emp} بمبلغ ${money(x.amount)} ${APP_CONFIG.currency}؟\nستُحذف مع حركتها المالية في نفس المعاملة فيعود المبلغ لرصيد الخزينة، ويُحذف سطرها من الشيت في الدورة الساعية.`)) return;
+  if(!await uiConfirm(`حذف دفعة مرتب ${emp} بمبلغ ${money(x.amount)} ${APP_CONFIG.currency}؟\nستُحذف مع حركتها المالية في نفس المعاملة فيعود المبلغ لرصيد الخزينة، ويُحذف سطرها من الشيت في الدورة الساعية.`)) return;
   if(window.__busy) return; window.__busy=true;
   try{
     showLoading(true);
@@ -11548,7 +11576,7 @@ async function toggleCustomerActive(id, makeActive){
 async function deleteCustomer(id){
   if(!isManager()){toast('الحذف متاح للمدير فقط','warn');return;}
   const c=customers.find(x=>x.id===id); if(!c){toast('لم يتم العثور على الزبون','warn');return;}
-  if(!confirm(`هل تريد حذف الزبون "${c.name||''}"؟`)) return;
+  if(!await uiConfirm(`هل تريد حذف الزبون "${c.name||''}"؟`)) return;
   if(window.__busy) return; window.__busy=true;
   try{
     showLoading(true);
@@ -11720,7 +11748,7 @@ q('saleForm').addEventListener('submit', async e=>{
     const available=virtualStock.get(`${location_id}|${String(it.product_code).toLowerCase()}`)||0;
     if(it.qty>0 && available < it.qty) oversold.push(`${it.product_code} المتوفر ${money(available)} والمطلوب ${money(it.qty)}`);
   }
-  if(oversold.length && !confirm('تنبيه: توجد منتجات كميتها غير كافية. هل تريد البيع بدون مخزون؟\n'+oversold.join('\n'))){window.__busy=false; document.querySelectorAll('#salePaymentScreen .btn,.pos-mini-keypad .enter').forEach(b=>b.disabled=false); return;}
+  if(oversold.length && !await uiConfirm('تنبيه: توجد منتجات كميتها غير كافية. هل تريد البيع بدون مخزون؟\n'+oversold.join('\n'))){window.__busy=false; document.querySelectorAll('#salePaymentScreen .btn,.pos-mini-keypad .enter').forEach(b=>b.disabled=false); return;}
   try{
     showLoading(true);
     if(!navigator.onLine && !q('saleCustomer').value && q('saleNewCustomerName').value.trim() && !matchExistingCustomerByPhone(q('saleNewCustomerPhone').value.trim())){
@@ -11827,7 +11855,7 @@ q('supplierForm').addEventListener('submit', async e=>{
     const newName=(q('supplierName').value||'').trim();
     const norm=x=>String(x||'').trim().toLowerCase().replace(/\s+/g,' ');
     const dup=suppliers.find(x=>norm(x.name)===norm(newName));
-    if(newName && dup && !confirm(`يوجد مورّد بهذا الاسم مسبقًا:\n«${dup.name}»\nهل تريد إنشاء مورّد مكرر فعلاً؟ (غير مستحسن — الفهرس الفريد قد يرفضه)`)){window.__busy=false;showLoading(false);return;}
+    if(newName && dup && !await uiConfirm(`يوجد مورّد بهذا الاسم مسبقًا:\n«${dup.name}»\nهل تريد إنشاء مورّد مكرر فعلاً؟ (غير مستحسن — الفهرس الفريد قد يرفضه)`)){window.__busy=false;showLoading(false);return;}
     const supplier = await api('pos_suppliers',{method:'POST',body:{name:q('supplierName').value.trim(),phone:q('supplierPhone').value.trim(),notes:q('supplierNotes').value.trim(),opening_balance:opening}});
     const s=supplier[0];
     if(opening>0){
@@ -11908,7 +11936,7 @@ async function optRename(type){
   if(newVal===oldVal){ toast('لا تغيير','info'); return; }
   const field=type==='brand'?'brand':(type==='model'?'model':'color');
   const affected=(products||[]).filter(p=>String(p[field]==null?'':p[field]).trim()===oldVal);
-  if(!confirm(`إعادة تسمية ${typeLbl} «${oldVal}» إلى «${newVal}» في ${affected.length} صنفاً؟`)) return;
+  if(!await uiConfirm(`إعادة تسمية ${typeLbl} «${oldVal}» إلى «${newVal}» في ${affected.length} صنفاً؟`)) return;
   if(window.__busy) return; window.__busy=true;
   try{
     showLoading(true);
@@ -14721,9 +14749,9 @@ function showStockCountSub(name){
   try{target?.scrollIntoView({behavior:'smooth',block:'start'});}catch(_e){}
   if(name==='lists') renderStockCountLists();
 }
-function stockCountBranchChanged(el){
+async function stockCountBranchChanged(el){
   const n=Object.keys(stockCountData).length;
-  if(n>0 && !confirm(`قائمة الجرد الحالية فيها ${n} صنفاً — تغيير الفرع يفرغها. متابعة؟`)){ el.value=el.dataset.prev||el.value; return; }
+  if(n>0 && !await uiConfirm(`قائمة الجرد الحالية فيها ${n} صنفاً — تغيير الفرع يفرغها. متابعة؟`)){ el.value=el.dataset.prev||el.value; return; }
   el.dataset.prev=el.value; stockCountData={}; clearStockCountFilters(); renderStockCount();
   /* إذا كنا في وضع تعديل قائمة محفوظة، حدّث موقع الفرع في كائن التعديل وامسح الأساس الأصلي
      (الأصناف تعود لفرع سابق) حتى لا تُحسب فروقات خاطئة عند التسوية. */
@@ -14895,7 +14923,7 @@ async function editStockCount(id){
     }
     if(!items||!items.length){toast('لا أسطر مسجلة لهذه القائمة — لا شيء للتعديل','info');return;}
     const n=Object.keys(stockCountData).length;
-    if(n && !confirm(`قائمة الجرد الحالية فيها ${n} صنفاً — ستُفرَّغ لفتح القائمة المحفوظة «${r.count_no||r.id}». متابعة؟`))return;
+    if(n && !await uiConfirm(`قائمة الجرد الحالية فيها ${n} صنفاً — ستُفرَّغ لفتح القائمة المحفوظة «${r.count_no||r.id}». متابعة؟`))return;
     stockCountData={};
     items.forEach(it=>{ stockCountData[String(it.product_code)]=String(it.counted_qty); });
     const locEl=q('stockCountLocation');
@@ -14916,9 +14944,9 @@ async function editStockCount(id){
   }catch(e){console.error(e);toast('تعذّر فتح القائمة للتحرير: '+friendlyError(e),'error');}
   finally{window.__busy=false;}
 }
-function cancelStockCountEdit(){
+async function cancelStockCountEdit(){
   if(!__scEditing)return;
-  if(!confirm('إلغاء تحرير القائمة؟ (تُفرَّغ أسطر المحرر — القائمة المحفوظة لا تتأثر)'))return;
+  if(!await uiConfirm('إلغاء تحرير القائمة؟ (تُفرَّغ أسطر المحرر — القائمة المحفوظة لا تتأثر)'))return;
   __scEditing=null; stockCountData={}; renderStockCount(); toast('أُلغي التحرير','info');
 }
 /* (0149) حفظ الجرد عبر معاملة الخادم الواحدة: الرأس والأسطر والحركات
@@ -15042,7 +15070,7 @@ async function saveStockCountList(){
   const doc=buildStockCountDoc(); if(!doc)return;
   if(__scEditing && __scEditing.status==='settled'){toast('القائمة مسوّاة على المخزون — لا تُعاد حفظها كمسودة. استخدم «تسوية واعتماد الفروقات» لتطبيق التعديل.','warn');return;}
   const wasEdit=!!__scEditing;
-  if(!confirm(wasEdit
+  if(!await uiConfirm(wasEdit
     ? `تحديث القائمة المحفوظة «${__scEditing.no}» (${doc.rows.length} صنفاً) دون تغيير المخزون؟`
     :`حفظ قائمة الجرد (${doc.rows.length} صنفاً مجرداً — صافي قيمة الفرق: ${money(doc.header.diff_value)} ${APP_CONFIG.currency}) دون تغيير المخزون؟`))return;
   if(window.__busy)return;window.__busy=true;
@@ -15096,7 +15124,7 @@ async function saveStockCount(){
     return;
   }
   const locName=locations.find(l=>l.id===doc.loc)?.name||'';
-  if(!confirm(editing&&editing.status==='settled'
+  if(!await uiConfirm(editing&&editing.status==='settled'
     ?`تطبيق فرق التعديل (${adj.length} صنف — صافي كمية ${money(adj.reduce((a,x)=>a+x.delta,0))}) على المخزون + تحديث القائمة المحفوظة؟`
     :`تسوية ${adj.length} صنف على المخزون + ${editing?'تحديث القائمة المحفوظة':'حفظ قائمة الجرد كمستند «مسوّى»'}.`))return;
   if(window.__busy)return;window.__busy=true;
@@ -15154,7 +15182,7 @@ async function uploadLocalStockCount(id){
   if(!locations.some(l=>String(l.id)===String(r.location_id))){
     toast('فرع/مخزن هذا الجرد لم يعد موجوداً في قائمة الفروع — تعذّر الرفع','warn');return;
   }
-  if(!confirm(`رفع هذا الجرد المحلي (${items.length} صنفاً) إلى الخادم كـ«مسودة» — بلا أي أثر على المخزون؟\n\nسيصبح جرداً عادياً يظهر على كل الأجهزة. وبما أنه كان محفوظاً محلياً فقط، نرفعه مسودةً بأمان.\nبعد الرفع: افتحه بزر «تعديل» ثم «تسوية» لتطبيقه على المخزون — فقط إن لم يكن أثره قد طُبِّق سابقاً.`))return;
+  if(!await uiConfirm(`رفع هذا الجرد المحلي (${items.length} صنفاً) إلى الخادم كـ«مسودة» — بلا أي أثر على المخزون؟\n\nسيصبح جرداً عادياً يظهر على كل الأجهزة. وبما أنه كان محفوظاً محلياً فقط، نرفعه مسودةً بأمان.\nبعد الرفع: افتحه بزر «تعديل» ثم «تسوية» لتطبيقه على المخزون — فقط إن لم يكن أثره قد طُبِّق سابقاً.`))return;
   if(window.__busy)return;window.__busy=true;
   try{
     showLoading(true);
@@ -15190,9 +15218,9 @@ async function uploadLocalStockCount(id){
   finally{showLoading(false);window.__busy=false;}
 }
 /* (طلب المالك) حذف مستند جرد محلي عالق من هذا الجهاز — لا يمسّ المخزون ولا الخادم */
-function deleteLocalStockCount(id){
+async function deleteLocalStockCount(id){
   if(!isManager()){toast('الحذف للمدير فقط','warn');return;}
-  if(!confirm('حذف هذا الجرد المحلي من هذا الجهاز نهائياً؟\nيُزيل المستند المحلي فقط — لا أثر على المخزون ولا على الخادم.\n(إن أردت جرداً رسمياً محفوظاً، أعِد الجرد من تبويب «جرد جديد».)')) return;
+  if(!await uiConfirm('حذف هذا الجرد المحلي من هذا الجهاز نهائياً؟\nيُزيل المستند المحلي فقط — لا أثر على المخزون ولا على الخادم.\n(إن أردت جرداً رسمياً محفوظاً، أعِد الجرد من تبويب «جرد جديد».)')) return;
   try{
     const ls=stockCountLocalList().filter(x=>String(x.id)!==String(id));
     localStorage.setItem('posStockCountLocal',JSON.stringify(ls));
@@ -15205,7 +15233,7 @@ async function cancelStockCount(id){
   if(!r){toast('لم توجد قائمة الجرد','warn');return;}
   if(r._local||String(r.id).startsWith('loc_')){toast('القوائم المحلية القديمة لا تُلغى من هنا — تُراجَع يدوياً أولاً','warn');return;}
   const settled=r.status==='settled';
-  if(!confirm(settled
+  if(!await uiConfirm(settled
     ? `إلغاء قائمة الجرد «${r.count_no||r.id}» وعكس صافي أثرها (${money(r.diff_qty||0)} وحدة) على المخزون؟ القائمة تبقى ظاهرة بحالة «ملغى» للتدقيق.`
     : `حذف مسودة الجرد «${r.count_no||r.id}» نهائياً؟ (لا أثر مخزنياً لها)`))return;
   if(window.__busy)return;window.__busy=true;
@@ -15391,12 +15419,12 @@ async function ceSave(){
      ويجعل البيع يخصم من كود والكمية على كود آخر — فينزل المكوّن تحت الصفر. */
   const onlyOne = sb.comps.length===1 && Math.abs(Number(sb.comps[0].qty||0)-1)<1e-9;
   if(onlyOne){
-    if(!confirm('مكوّن واحد بكمية 1 ليس تركيباً.\nالحفظ سيجعله منتجاً عادياً يُخصم من مخزونه هو. متابعة؟')) return;
+    if(!await uiConfirm('مكوّن واحد بكمية 1 ليس تركيباً.\nالحفظ سيجعله منتجاً عادياً يُخصم من مخزونه هو. متابعة؟')) return;
     sb.comps=[];
   }
   const becamePlain=!sb.comps.length; /* بلا مكوّنات أو بمكوّن واحد = العودة إلى منتج عادي */
 
-  if(becamePlain && !confirm('أزلتَ كل مكوّناته — الحفظ الآن يحوّل هذا المنتج المركّب إلى منتج عادي (يُباع ويُخزَّن كمنتج مستقل بلا تجزئة). متابعة؟')) return;
+  if(becamePlain && !await uiConfirm('أزلتَ كل مكوّناته — الحفظ الآن يحوّل هذا المنتج المركّب إلى منتج عادي (يُباع ويُخزَّن كمنتج مستقل بلا تجزئة). متابعة؟')) return;
   if(window.__busy)return; window.__busy=true;
   try{
     showLoading(true);
@@ -15986,7 +16014,7 @@ async function priceReviewSaveRow(code){
   const input=__prInputs[code];
   const price=moneyVal(input?.value||0);
   if(!(price>0)){ toast('اكتب سعر البيع الجديد أولاً','warn'); return; }
-  if(!confirm(`حفظ سعر ${code} = ${money(price)} ${APP_CONFIG.currency}؟`)) return;
+  if(!await uiConfirm(`حفظ سعر ${code} = ${money(price)} ${APP_CONFIG.currency}؟`)) return;
   try{
     const res=await rpc('pos_price_review_resolve',{p_product_code:code,p_new_price:price,p_status:'done'});
     const oldP=Number(res?.old_price||0);
@@ -16002,7 +16030,7 @@ async function priceReviewSaveRow(code){
   }
 }
 async function priceReviewDismissRow(code){
-  if(!confirm(`تجاهل ${code} دون تغيير السعر؟`)) return;
+  if(!await uiConfirm(`تجاهل ${code} دون تغيير السعر؟`)) return;
   try{
     await rpc('pos_price_review_resolve',{p_product_code:code,p_new_price:null,p_status:'dismissed'});
     await logAction('price_review_dismiss','pos_products',code,`تجاهل ${code} دون تغيير السعر`);
@@ -16022,7 +16050,7 @@ async function priceReviewAcceptAll(){
   const dirs={up:rows.filter(r=>r.direction==='up').length,down:rows.filter(r=>r.direction==='down').length};
   const msg=`قبول السعر المقترح لـ ${rows.length} منتج ضمن الفلتر الحالي (صعود ${dirs.up} / نزول ${dirs.down})؟`+
     (dirs.down>0?'\n⚠ الفلتر الحالي يشمل منتجات انخفضت تكلفتها — سيُنزل سعرها المقترح.':''  );
-  if(!confirm(msg)) return;
+  if(!await uiConfirm(msg)) return;
   try{
     const res=await rpc('pos_price_review_accept_suggested',{p_codes:rows.map(r=>r.product_code)});
     await logAction('price_review_accept_all','pos_products','',`قبول كل المقترح: ${res?.applied??0} منتج (فلتر: ${JSON.stringify(priceReviewFilters())})`);
@@ -16247,7 +16275,7 @@ async function bulkPriceApply(){
   const t=bpSearchTerm();
   const scopeTxt=[s.brand&&`الماركة «${s.brand}»`,s.supplier_id&&'مورّد محدد',s.category&&`التصنيف «${s.category}»`,t&&`بحث: «${t}»`].filter(Boolean).join(' + ')||'كل المنتجات';
   const confirmMsg='تطبيق تعديل '+Number(s.pct).toFixed(1)+'٪ على '+list.length+' منتج ('+scopeTxt+')؟\nتقريب لأعلى إلى 0.5 — يمكن التراجع من «الدفعات الأخيرة».';
-  if(!confirm(confirmMsg)) return;
+  if(!await uiConfirm(confirmMsg)) return;
   try{
     showLoading(true);
     /* (0119) القائمة الصريحة المعروضة — لا النطاق: ما يُرى هو ما يتغيّر */
@@ -16272,7 +16300,7 @@ async function bulkPriceApply(){
   finally{ showLoading(false); }
 }
 async function rollbackPriceBatch(batchId){
-  if(!confirm('تراجع عن هذه الدفعة؟ ستعود كل أسعارها إلى قيمتها السابقة بالضبط.')) return;
+  if(!await uiConfirm('تراجع عن هذه الدفعة؟ ستعود كل أسعارها إلى قيمتها السابقة بالضبط.')) return;
   try{
     showLoading(true);
     const res=await rpc('pos_rollback_price_batch',{p_batch_id:batchId});
