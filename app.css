@@ -1140,6 +1140,9 @@ nav button:hover .nav-win-btn,nav button:focus-within .nav-win-btn{opacity:.75}
 /* (1974) «حركات المنتج»: قائمة أكبر — بطاقة تعشّق الشاشة عموديًا وجدول قابل للتمرير */
 #movementsModal .modal-card{width:min(1480px,98vw);height:min(94vh,1100px);display:flex;flex-direction:column}
 #movementsModal .table-scroll{flex:1;min-height:0;max-height:none}
+/* قائمة المنتجات F3 (بيع/شراء/تحويل/جرد/مبدئية/إرجاع): 80% من الشاشة في كل مكان — جدول النتائج يملأ الباقي ويُمرَّر داخلياً */
+#saleProductPickerModal .modal-card{width:80vw;max-width:80vw;height:80vh;max-height:80vh;display:flex;flex-direction:column}
+#saleProductPickerModal .table-scroll{flex:1;min-height:0;max-height:none}
 /* ═══ (1969) شجرة التصنيفات: عقدة قابلة للتوسيع، النقر على الاسم = فلترة الفرع كاملاً ═══ */
 .cat-node{font-size:13px}
 .cat-row{display:flex;align-items:center;gap:5px;padding:5px 7px;margin:1px 0;border-radius:8px;cursor:pointer;color:var(--text);touch-action:manipulation}
