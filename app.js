@@ -7,7 +7,7 @@ document.addEventListener('DOMContentLoaded',applyThemeIcon);
 
 
 const APP_CONFIG={businessName:'مجموعة بن عمر',tagline:'نظام بيع ومخزون',currency:'د.ل',lowStockThreshold:2,transferMinQtyDefault:1,marginRedBelow:5,marginOrangeBelow:15,marginYellowBelow:30,supabaseUrl:'https://kkqbkumobeimwuscxztu.supabase.co',supabaseKey:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtrcWJrdW1vYmVpbXd1c2N4enR1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3Nzc0NDAsImV4cCI6MjA5NzM1MzQ0MH0.5hUmVo-RSW_XVrW8XvJZP7_RoRHoxR0Sl0AxplOMwH0'};
-const APP_BUILD='b20261202-2027';
+const APP_BUILD='b20261204-2019';
 function loadLocalConfig(){try{Object.assign(APP_CONFIG,JSON.parse(localStorage.getItem('posAppConfig')||'{}'));}catch(e){}}
 function persistLocalConfig(){ try{ localStorage.setItem('posAppConfig',JSON.stringify({businessName:APP_CONFIG.businessName,tagline:APP_CONFIG.tagline,currency:APP_CONFIG.currency,lowStockThreshold:APP_CONFIG.lowStockThreshold,transferMinQtyDefault:APP_CONFIG.transferMinQtyDefault,marginRedBelow:APP_CONFIG.marginRedBelow,marginOrangeBelow:APP_CONFIG.marginOrangeBelow,marginYellowBelow:APP_CONFIG.marginYellowBelow,customBrands:APP_CONFIG.customBrands||[],customModels:APP_CONFIG.customModels||[],customColors:APP_CONFIG.customColors||[]})); }catch(e){} }
 function _pickGeneralCfg(v){ const o={}; ['businessName','tagline','currency'].forEach(k=>{ if(typeof v[k]==='string'&&v[k].trim()) o[k]=v[k]; }); ['lowStockThreshold','transferMinQtyDefault','marginRedBelow','marginOrangeBelow','marginYellowBelow'].forEach(k=>{ if(v[k]!=null&&!isNaN(Number(v[k]))) o[k]=Number(v[k]); }); return o; }
@@ -9377,8 +9377,20 @@ function openSalePaymentScreen(){ closeQuickSearch();
   q('paymentBackdrop')?.classList.add('show');
   q('salePaymentScreen')?.classList.add('payment-open');
   setTimeout(()=>focusPay(payType),80);
+  /* النقر خارج اللوحة يرجع للفاتورة (يُربط بعد نبضة كي لا تُغلقها نقرة الفتح نفسها) */
+  setTimeout(()=>document.addEventListener('mousedown',__payOutsideClick,true),0);
+}
+/* يغلق لوحة الدفع عند النقر خارجها — ويتجاهل النقر داخلها أو داخل الحوارات/القوائم */
+function __payOutsideClick(e){
+  const pay=q('salePaymentScreen');
+  if(!pay||!pay.classList.contains('payment-open')) return;
+  const t=e.target;
+  if(pay.contains(t)) return;
+  if(t&&t.closest&&t.closest('.ui-dialog-overlay,.modal,.ctx-menu,.toasts,#paymentBackdrop')) return;
+  closeSalePaymentScreen();
 }
 function closeSalePaymentScreen(){
+  document.removeEventListener('mousedown',__payOutsideClick,true);
   q('paymentBackdrop')?.classList.remove('show');
   q('salePaymentScreen')?.classList.remove('payment-open');
   setTimeout(()=>q('saleBarcodeInput')?.focus(),50);

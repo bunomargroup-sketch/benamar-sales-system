@@ -152,8 +152,10 @@
       }
       #salePaymentScreen.payment-open .payment-title .big{font-size:32px;line-height:1.15}
       #salePaymentScreen.payment-open .pos-total-panel,
-      #salePaymentScreen.payment-open .pos-payment-panel,
-      #salePaymentScreen.payment-open .pos-save-panel{grid-template-columns:1fr!important;gap:10px!important}
+      #salePaymentScreen.payment-open .pos-payment-panel{grid-template-columns:1fr!important;gap:10px!important}
+      /* أزرار الحفظ: أصغر و2 في كل صف */
+      #salePaymentScreen.payment-open .pos-save-panel{grid-template-columns:1fr 1fr!important;gap:8px!important}
+      #salePaymentScreen.payment-open .pos-save-panel .btn{min-height:38px!important;padding:9px 10px!important;font-size:14px!important}
       #salePaymentScreen.payment-open .pos-payment-panel input,
       #salePaymentScreen.payment-open .pos-payment-panel select,
       #salePaymentScreen.payment-open .totalBox input{
