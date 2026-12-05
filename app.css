@@ -696,6 +696,13 @@ tbody td .mini{display:inline;margin-inline-start:6px}   /* الهاتف بجا�
 .chip.partial{color:var(--warn);background:var(--warn-bg)}
 .chip.due{color:var(--bad);background:var(--bad-bg)}
 .chip.refund{color:var(--bad);background:var(--bad-bg)}   /* (0135) فاتورة استبدال مستردّة */
+.chip.sect-building{color:#fff;background:#92400e}   /* قسم مواد البناء (السراج) */
+.chip.sect-sanitary{color:#fff;background:#0e7490}   /* قسم المواد الصحية (السراج) */
+.pos-pay-section{grid-column:1/-1}
+.pos-pay-section .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:5px}
+.pos-pay-section .seg-btn{padding:11px 8px;border:2px solid var(--border);border-radius:12px;background:var(--card);color:var(--text);font-weight:800;font-size:15px;cursor:pointer}
+.pos-pay-section .seg-btn:hover{filter:brightness(.97)}
+.pos-pay-section .seg-btn.active{border-color:var(--blue);background:var(--blue);color:#fff}
 .si-refinv{display:inline-block;margin-inline-start:6px;font-size:11px;font-weight:700;color:var(--warn);white-space:nowrap}   /* (0135) وسم سطر مرتجع مربوط */
 .neg{color:var(--bad);font-weight:700}
 

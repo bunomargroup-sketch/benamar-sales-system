@@ -23,7 +23,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="app.css?v=20261205-1541">
+<link rel="stylesheet" href="app.css?v=20261205-1617">
 </head>
 <body class="auth-locked">
   <header>
@@ -517,6 +517,7 @@
                   <div><label>مصرف التحويل</label><select id="saleBankAccount"></select></div>
                   <div><label>حساب البطاقة</label><select id="saleCardAccount"></select></div>
                 </div>
+                <div class="pos-pay-section" id="saleSectionRow" style="display:none"><label>قسم الفاتورة <span class="mini">(مطلوب للبطاقة/الحوالة في السراج)</span></label><div class="seg"><button type="button" class="seg-btn" id="saleSectionSanitary" onclick="setSaleSection('sanitary')">🚿 مواد صحية</button><button type="button" class="seg-btn" id="saleSectionBuilding" onclick="setSaleSection('building')">🧱 مواد بناء</button></div></div>
                 <div class="pos-payment-note mini" id="salePaymentDetected">طريقة الدفع تحفظ تلقائيًا حسب المبالغ المدخلة</div>
                 <div class="quick-pay-buttons" style="grid-column:1/-1"><button type="button" onclick="setFullPayment('cash')">دفع كامل كاش</button><button type="button" onclick="setFullPayment('bank')">دفع كامل تحويل</button><button type="button" onclick="setFullPayment('card')">دفع كامل بطاقة</button><button type="button" class="credit-pay-btn" onclick="setCreditSale()">🕒 آجل / دين</button></div>
                 <div class="pos-payment-note" id="saleCreditLine" style="grid-column:1/-1;display:none"></div>
@@ -2166,6 +2167,6 @@ window.BarcodeCam = {
 
 </script>
 <!-- BCAM:END -->
-<script src="app.js?v=20261205-1541"></script>
+<script src="app.js?v=20261205-1617"></script>
 </body>
 </html>

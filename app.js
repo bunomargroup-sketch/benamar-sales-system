@@ -7,7 +7,7 @@ document.addEventListener('DOMContentLoaded',applyThemeIcon);
 
 
 const APP_CONFIG={businessName:'مجموعة بن عمر',tagline:'نظام بيع ومخزون',currency:'د.ل',lowStockThreshold:2,transferMinQtyDefault:1,marginRedBelow:5,marginOrangeBelow:15,marginYellowBelow:30,supabaseUrl:'https://kkqbkumobeimwuscxztu.supabase.co',supabaseKey:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtrcWJrdW1vYmVpbXd1c2N4enR1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3Nzc0NDAsImV4cCI6MjA5NzM1MzQ0MH0.5hUmVo-RSW_XVrW8XvJZP7_RoRHoxR0Sl0AxplOMwH0'};
-const APP_BUILD='b20261205-1541';
+const APP_BUILD='b20261205-1617';
 function loadLocalConfig(){try{Object.assign(APP_CONFIG,JSON.parse(localStorage.getItem('posAppConfig')||'{}'));}catch(e){}}
 function persistLocalConfig(){ try{ localStorage.setItem('posAppConfig',JSON.stringify({businessName:APP_CONFIG.businessName,tagline:APP_CONFIG.tagline,currency:APP_CONFIG.currency,lowStockThreshold:APP_CONFIG.lowStockThreshold,transferMinQtyDefault:APP_CONFIG.transferMinQtyDefault,marginRedBelow:APP_CONFIG.marginRedBelow,marginOrangeBelow:APP_CONFIG.marginOrangeBelow,marginYellowBelow:APP_CONFIG.marginYellowBelow,customBrands:APP_CONFIG.customBrands||[],customModels:APP_CONFIG.customModels||[],customColors:APP_CONFIG.customColors||[]})); }catch(e){} }
 function _pickGeneralCfg(v){ const o={}; ['businessName','tagline','currency'].forEach(k=>{ if(typeof v[k]==='string'&&v[k].trim()) o[k]=v[k]; }); ['lowStockThreshold','transferMinQtyDefault','marginRedBelow','marginOrangeBelow','marginYellowBelow'].forEach(k=>{ if(v[k]!=null&&!isNaN(Number(v[k]))) o[k]=Number(v[k]); }); return o; }
@@ -5758,7 +5758,7 @@ function saleListRowHtml(sl){
   const badge=st==='refund'?'<span class="chip refund">مُستردّة</span>':(st==='paid'?'<span class="chip paid">مدفوعة</span>':(st==='partial'?'<span class="chip partial">مدفوعة جزئيًا</span>':'<span class="chip due">غير مدفوعة</span>'));
   const canCollect=Number(sl.balance_due)>0 && !sl.offline_pending;
   const sellerTd=sellerCell(sl.created_by);   /* (المهمة ٥) */
-  return `<tr class="${selectedSaleId===sl.id?'selected-row':''}" data-id="${safe}" onclick="selectSaleRow('${safe}')" title="اضغط مرتين للمشاهدة"><td class="ltr"><span class="code">${esc(sl.invoice_no||sl.id.slice(0,8))}</span>${sl.offline_pending?' <span class="chip partial">محلية</span>':''}</td><td>${esc(sl.sale_date)}</td><td><span class="${branchChip(sl.location_id)}">${esc(l?.name)}</span></td><td><span class="name">${esc(c?.name||'زبون نقدي')}</span><div class="mini ltr">${esc(c?.phone||'')}</div></td><td>${badge}<div class="mini">${esc(payCellText(sl,ctx))}</div></td><td><span class="amount total">${money(sl.total)}</span></td><td class="amount">${money(sl.paid_amount)}</td><td class="amount ${Number(sl.balance_due)>0?'neg':''}"><b>${money(sl.balance_due)}</b></td>${(()=>{ /* (20261017) نسبة الهامش للجميع على التكلفة (SPEC 0115)، والقيمة للمدير فقط — لا نخفي العمود: أزرار مرتجع «بلا فاتورة» تسكن الخلية المقابلة، وإخفاء عمود يكسر تخطيط الجدول القابل للسحب (درس 20261007d) */ const c=ctx.costBySale?.get(sl.id); if(c===undefined||c===null) return '<td class="amount total">—</td><td class="amount">—</td>'; const mv=Number(sl.total||0)-c, mp=marginOf(Number(sl.total||0),Number(c)), showM=canSeeMargin(); return `<td class="amount total">${showM?money(mv):'—'}</td><td class="amount${showM&&mv<0?' neg':''}">${showM?money(mp)+'%':'—'}</td>`;})()}${sellerTd}<td class="list-notes" title="${esc(String(sl.notes||''))}">${sl.notes?esc(String(sl.notes)):'<span class="muted">—</span>'}</td></tr>`;
+  return `<tr class="${selectedSaleId===sl.id?'selected-row':''}" data-id="${safe}" onclick="selectSaleRow('${safe}')" title="اضغط مرتين للمشاهدة"><td class="ltr"><span class="code">${esc(sl.invoice_no||sl.id.slice(0,8))}</span>${sl.offline_pending?' <span class="chip partial">محلية</span>':''}${sl.section?` <span class="chip sect-${sl.section}">${sl.section==='building'?'🧱 بناء':'🚿 صحية'}</span>`:''}</td><td>${esc(sl.sale_date)}</td><td><span class="${branchChip(sl.location_id)}">${esc(l?.name)}</span></td><td><span class="name">${esc(c?.name||'زبون نقدي')}</span><div class="mini ltr">${esc(c?.phone||'')}</div></td><td>${badge}<div class="mini">${esc(payCellText(sl,ctx))}</div></td><td><span class="amount total">${money(sl.total)}</span></td><td class="amount">${money(sl.paid_amount)}</td><td class="amount ${Number(sl.balance_due)>0?'neg':''}"><b>${money(sl.balance_due)}</b></td>${(()=>{ /* (20261017) نسبة الهامش للجميع على التكلفة (SPEC 0115)، والقيمة للمدير فقط — لا نخفي العمود: أزرار مرتجع «بلا فاتورة» تسكن الخلية المقابلة، وإخفاء عمود يكسر تخطيط الجدول القابل للسحب (درس 20261007d) */ const c=ctx.costBySale?.get(sl.id); if(c===undefined||c===null) return '<td class="amount total">—</td><td class="amount">—</td>'; const mv=Number(sl.total||0)-c, mp=marginOf(Number(sl.total||0),Number(c)), showM=canSeeMargin(); return `<td class="amount total">${showM?money(mv):'—'}</td><td class="amount${showM&&mv<0?' neg':''}">${showM?money(mp)+'%':'—'}</td>`;})()}${sellerTd}<td class="list-notes" title="${esc(String(sl.notes||''))}">${sl.notes?esc(String(sl.notes)):'<span class="muted">—</span>'}</td></tr>`;
 }
 function returnListRowHtml(r){
   /* (المهمة ٥) المرتجعات تُعرض داخل نفس جدول الفواتير — تحتاج خلية بائع
@@ -7153,6 +7153,12 @@ q('salesBody')?.addEventListener('contextmenu',e=>{
   items.push({label:'👁️ مشاهدة الفاتورة (بشكل نموذج الإدخال)',icon:'ti-eye',action:()=>viewSaleDetails(id)});
   items.push({label:'🧾 معاينة بشكل الطباعة',icon:'ti-file-description',action:()=>viewSaleInvoice(id)});
   if(canEditSales()) items.push({sep:true},{label:'✏️ تعديل',icon:'ti-edit',action:()=>openSaleForEdit(id)});
+  if(canEditSales()){
+    items.push({sep:true},{head:'قسم الفاتورة'+(sl.section?' — الحالي: '+sectionLabel(sl.section):'')});
+    items.push({label:'🚿 مواد صحية',icon:'ti-droplet',action:()=>setSaleSectionOnInvoice(id,'sanitary')});
+    items.push({label:'🧱 مواد بناء',icon:'ti-wall',action:()=>setSaleSectionOnInvoice(id,'building')});
+    if(sl.section) items.push({label:'✖ إزالة القسم',icon:'ti-x',action:()=>setSaleSectionOnInvoice(id,null)});
+  }
   showCtxMenu(e.clientX,e.clientY,items);
 });
 function getSelectedSaleId(){if(!selectedSaleId){toast('اختر فاتورة من الجدول أولاً');return null;} return selectedSaleId}
@@ -7612,6 +7618,7 @@ function updateSaleTotal(){
   q('saleTotal').textContent=money(total); if(q('saleHeaderTotal')) q('saleHeaderTotal').textContent=money(total); if(q('saleFinishTotal')) q('saleFinishTotal').textContent=money(total); if(q('salePaymentScreenTotal')) q('salePaymentScreenTotal').textContent=isRefund?'استرداد '+money(required):money(total); q('saleBalance').textContent=over>0?('+'+money(over)):money(bal); if(q('saleFinishBalance')) q('saleFinishBalance').textContent=isRefund?(over>0?('تنبيه: الاسترداد أكبر من المطلوب بـ '+money(over)+' '+APP_CONFIG.currency):((required-rawPaid>0.001)?('المسترد الآن: '+money(rawPaid)+' · والباقي على الحساب: '+money(required-rawPaid)+' '+APP_CONFIG.currency):('المطلوب رده للزبون: '+money(required)+' '+APP_CONFIG.currency))):((over>0?'زيادة: ':'المتبقي: ')+money(over>0?over:bal)+' '+APP_CONFIG.currency); renderSaleCustomerInfo(); if(q('salePaymentDetected')) {q('salePaymentDetected').textContent=isRefund?(over>0?'تنبيه: مبلغ الاسترداد أكبر من المطلوب بمبلغ '+money(over)+' '+APP_CONFIG.currency:'استرداد للزبون: '+money(required)+' '+APP_CONFIG.currency+(required-rawPaid>0.001?(' (نقدًا الآن: '+money(rawPaid)+' · على الحساب: '+money(required-rawPaid)+')'):'')+' — '+(paymentBreakdownText(getSalePaymentBreakdown())||'اختر طريقة الاسترداد')):(over>0?'تنبيه: المدفوع أكبر من إجمالي الفاتورة بمبلغ '+money(over)+' '+APP_CONFIG.currency:'طريقة الدفع: '+typeLabel(detectSalePaymentMethod(bal))+' — '+(paymentBreakdownText(getSalePaymentBreakdown())||'لم يتم إدخال دفع')); q('salePaymentDetected').style.color=(over>0||isRefund)?'var(--bad)':'';}
   if(q('saleCreditLine')){ const cl=q('saleCreditLine'); if(!isRefund && bal>0){ const cc=customers.find(x=>x.id===q('saleCustomer')?.value); cl.style.display='block'; cl.innerHTML=cc?('⚠️ المتبقي <b>'+money(bal)+' '+APP_CONFIG.currency+'</b> سيُسجَّل دَيناً على: <b>'+esc(cc.name)+'</b>'):('⚠️ المتبقي <b>'+money(bal)+' '+APP_CONFIG.currency+'</b> — <b style="color:var(--bad)">الفاتورة الآجلة تحتاج زبوناً: اختره من القائمة أو أضفه بالاسم والهاتف</b>'); cl.style.color=cc?'var(--warn)':'var(--bad)'; } else cl.style.display='none'; }
   const nSaleItems=q('saleItemsBody')?.querySelectorAll('tr').length||0; if(q('saleItemsCount'))q('saleItemsCount').textContent=nSaleItems; if(q('saleItemsCountMini'))q('saleItemsCountMini').textContent=nSaleItems;
+  updateSaleSectionUI(); /* قسم السراج: يظهر/يختفي حسب الفرع ومبالغ البطاقة/الحوالة */
   if(!suppressSaleDraftSave && __saleTabId) scheduleSaleTabSave();
 }
 function normalizePhoneLY(p){
@@ -7704,7 +7711,7 @@ async function ensureSaleCustomer(balanceDue){
 }
 function resetSaleForm(){
   suppressSaleDraftSave=true; saleSupervisorApproved=false; sourcePriceCheckerCartId=null;
-  editingSaleId=null; originalSale=null; originalSaleItems=[];
+  editingSaleId=null; originalSale=null; originalSaleItems=[]; currentSaleSection='';
   q('saleForm').reset(); if(q('saleLocation') && appUser?.branch_id) q('saleLocation').value=appUser.branch_id; if(q('saleCashAmount')){q('saleCashAmount').value=0;q('saleBankAmount').value=0;q('saleCardAmount').value=0;} /* (20261007e) إعادة النموذج أعادت القائمة لبدايتها — مصرف التحويل الافتراضي شمال افريقيا */ {const __nafb=preferredBankAccountId(); if(__nafb && q('saleBankAccount') && [...q('saleBankAccount').options].some(o=>o.value===__nafb)) q('saleBankAccount').value=__nafb;} q('saleItemsBody').innerHTML=''; setToday(); ensureSaleInvoiceNo(true); syncSaleInvoiceNoText(); syncSaleWholesaleChip();
   q('saleSubmitBtn').textContent='حفظ البيع'; q('saleCancelEditBtn').classList.add('hidden'); q('saleEditAlert')?.classList.add('hidden');
   q('saleKeepPayBtn')?.classList.add('hidden'); q('saleFinishCancelEditBtn')?.classList.add('hidden');
@@ -7728,7 +7735,7 @@ async function openSaleForEdit(id){
     const rows=await api('pos_sale_items',{qs:`?select=*&sale_id=eq.${id}&order=created_at.asc`});
     const sl=sales.find(x=>x.id===id) || (await api('pos_sales',{qs:`?select=*&id=eq.${id}&limit=1`}))[0];
     if(!sl){toast('لم يتم العثور على فاتورة البيع'); return;}
-    editingSaleId=id; originalSale={...sl}; originalSaleItems=rows.map(x=>({...x}));
+    editingSaleId=id; originalSale={...sl}; originalSaleItems=rows.map(x=>({...x})); currentSaleSection=sl.section||'';
     openTab('sales');
     q('saleLocation').value=sl.location_id||''; q('saleDate').value=sl.sale_date||''; q('salePaymentMethod').value=sl.payment_method||'cash'; q('saleInvoiceNo').value=sl.invoice_no||''; syncSaleInvoiceNoText();
     if(q('saleCustomerSearch')) q('saleCustomerSearch').value=''; rebuildSaleCustomerOptions(); q('saleCustomer').value=sl.customer_id||''; q('saleNewCustomerName').value=''; q('saleNewCustomerPhone').value=''; q('saleNotes').value=sl.notes||''; q('saleDiscount').value=Number(sl.discount||0); q('salePaidAmount').value=Number(sl.paid_amount||0);
@@ -9378,6 +9385,36 @@ function consumeSavedSaleTab(){
 }
 
 
+/* ═══ قسم الفاتورة (مواد بناء / مواد صحية) — خاص بفرع السراج ═══
+   جزء من محل السراج يبيع مواد بناء (خزينة مستقلة) والباقي مواد صحية. عند الدفع
+   بالبطاقة/الحوالة لا يُعرف مصدر البضاعة، ونسبة البائع تختلف بين القسمين. لذا
+   يُطلب من البائع تحديد القسم عند الدفع ببطاقة/حوالة في السراج، ويمكن تعديله
+   لأي فاتورة (حتى القديمة) من قائمة الفواتير. العمود section في pos_sales +
+   RPC pos_set_sale_section — يشغّل المالك ملف supabase-pos-sale-section.sql. */
+let currentSaleSection='';
+function sectionLabel(s){ return s==='building'?'مواد بناء':s==='sanitary'?'مواد صحية':'—'; }
+function isSarrajLoc(locId){ const l=locations.find(x=>x.id===locId); return /سراج/.test(String(l?.name||'')); }
+function currentSaleLocId(){ return (canSelectSaleBranch()?q('saleLocation')?.value:(appUser?.branch_id||q('saleLocation')?.value))||''; }
+function saleSectionApplies(){
+  if(!isSarrajLoc(currentSaleLocId())) return false;
+  const bank=moneyVal(q('saleBankAmount')?.value||0), card=moneyVal(q('saleCardAmount')?.value||0);
+  return (bank>0.001||card>0.001);
+}
+function setSaleSection(s){ currentSaleSection=(currentSaleSection===s?'':s); updateSaleSectionUI(); }
+function updateSaleSectionUI(){
+  const row=q('saleSectionRow'); if(!row) return;
+  row.style.display=saleSectionApplies()?'':'none';
+  q('saleSectionBuilding')?.classList.toggle('active',currentSaleSection==='building');
+  q('saleSectionSanitary')?.classList.toggle('active',currentSaleSection==='sanitary');
+}
+async function setSaleSectionOnInvoice(id,section){
+  try{
+    await rpc('pos_set_sale_section',{p_sale_id:id,p_section:section||null});
+    const sl=sales.find(x=>x.id===id); if(sl) sl.section=section||null;
+    toast(section?('قسم الفاتورة: '+sectionLabel(section)):'أُزيل قسم الفاتورة','success');
+    renderSales();
+  }catch(e){ console.error(e); toast('تعذّر حفظ القسم — تأكد من تشغيل ملف supabase-pos-sale-section.sql: '+friendlyError(e),'error'); }
+}
 function openSalePaymentScreen(){ closeQuickSearch();
   const items=getSaleItems();
   if(!items.length){toast('أضف صنفًا واحدًا على الأقل قبل الدفع');return;}
@@ -11722,6 +11759,8 @@ q('saleForm').addEventListener('submit', async e=>{
   const items=getSaleItems();
   if(!items.length){toast('أضف صنف واحد على الأقل','warn'); window.__busy=false; document.querySelectorAll('#salePaymentScreen .btn,.pos-mini-keypad .enter').forEach(b=>b.disabled=false); return;}
   const location_id=canSelectSaleBranch() ? q('saleLocation').value : (appUser?.branch_id || q('saleLocation').value); if(q('saleLocation') && location_id) q('saleLocation').value=location_id; if(!location_id){toast('اختر فرع البيع','warn'); window.__busy=false; document.querySelectorAll('#salePaymentScreen .btn,.pos-mini-keypad .enter').forEach(b=>b.disabled=false); return;}
+  /* قسم السراج: البطاقة/الحوالة تتطلب تحديد مواد بناء أو صحية قبل الحفظ */
+  if(isSarrajLoc(location_id)){ const __bank=moneyVal(q('saleBankAmount')?.value||0), __card=moneyVal(q('saleCardAmount')?.value||0); if((__bank>0.001||__card>0.001) && !currentSaleSection){ toast('اختر قسم الفاتورة (مواد بناء أو مواد صحية) قبل الحفظ — مطلوب للدفع بالبطاقة/الحوالة في السراج','warn'); openSalePaymentScreen(); updateSaleSectionUI(); window.__busy=false; document.querySelectorAll('#salePaymentScreen .btn,.pos-mini-keypad .enter').forEach(b=>b.disabled=false); return; } }
   updateSaleTotal();
   const subtotal=items.reduce((a,x)=>a+x.line_total,0); const discount=moneyVal(q('saleDiscount').value); const total=subtotal-discount;
   const payRows=getSalePaymentBreakdown(); let rawPaid=payRows.reduce((a,x)=>a+Number(x.amount||0),0); const isRefundInvoice=total<0; const refundRequired=Math.abs(total);
@@ -11800,6 +11839,7 @@ q('saleForm').addEventListener('submit', async e=>{
         return;
       }
       saleId=saved.id; body.invoice_no=saved.invoice_no||body.invoice_no; q('saleInvoiceNo').value=body.invoice_no||''; syncSaleInvoiceNoText();
+      if(currentSaleSection){ body.section=currentSaleSection; rpc('pos_set_sale_section',{p_sale_id:saleId,p_section:currentSaleSection}).catch(e=>{console.warn('section tag failed',e); toast('حُفظت الفاتورة لكن تعذّر حفظ القسم — صنّفها من قائمة الفواتير','warn');}); } /* قسم السراج */
       if(sourcePriceCheckerCartId){await rpc('mark_pricechecker_cart_converted',{p_cart_id:sourcePriceCheckerCartId}).catch(console.warn); sourcePriceCheckerCartId=null;}
       clearDraftKey('sale');
       if(__saleTabId) consumeSavedSaleTab();
@@ -11822,6 +11862,7 @@ q('saleForm').addEventListener('submit', async e=>{
       p_keep_original_payments:keepOriginalPayments /* TRUE = لا تمسّ الدفعات المسجلة بتاتاً (0065) */
     });
     saleId=updated.id; body.invoice_no=updated.invoice_no||body.invoice_no; q('saleInvoiceNo').value=body.invoice_no||''; syncSaleInvoiceNoText();
+    if(currentSaleSection!==(originalSale?.section||'')){ rpc('pos_set_sale_section',{p_sale_id:saleId,p_section:currentSaleSection||null}).catch(e=>{console.warn('section tag failed',e); toast('حُفظ التعديل لكن تعذّر حفظ القسم — صنّفها من قائمة الفواتير','warn');}); } /* قسم السراج */
     /* ⚙️ أُزيلت logAction('sale_edit') من العميل: 0065 يسطر التدقيق من الخادم بتفاصيل أغنى (سجل التعديلات داخل الفاتورة) */
     const msg='تم تعديل فاتورة البيع وتحديث المخزون';
     const shouldPrint=q('salePrintAfterSave').value==='yes'; const mode=saleSaveMode||'new'; closeSalePaymentScreen(); resetSaleForm(); await refreshSalesDomain(); toast(msg,'success'); if(shouldPrint) setTimeout(()=>printSale(saleId),300); if(mode==='close') openTab('salesList'); saleSaveMode='new';
