@@ -7,7 +7,7 @@ document.addEventListener('DOMContentLoaded',applyThemeIcon);
 
 
 const APP_CONFIG={businessName:'مجموعة بن عمر',tagline:'نظام بيع ومخزون',currency:'د.ل',lowStockThreshold:2,transferMinQtyDefault:1,marginRedBelow:5,marginOrangeBelow:15,marginYellowBelow:30,supabaseUrl:'https://kkqbkumobeimwuscxztu.supabase.co',supabaseKey:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtrcWJrdW1vYmVpbXd1c2N4enR1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3Nzc0NDAsImV4cCI6MjA5NzM1MzQ0MH0.5hUmVo-RSW_XVrW8XvJZP7_RoRHoxR0Sl0AxplOMwH0'};
-const APP_BUILD='b20261205-1617';
+const APP_BUILD='b20261205-1815';
 function loadLocalConfig(){try{Object.assign(APP_CONFIG,JSON.parse(localStorage.getItem('posAppConfig')||'{}'));}catch(e){}}
 function persistLocalConfig(){ try{ localStorage.setItem('posAppConfig',JSON.stringify({businessName:APP_CONFIG.businessName,tagline:APP_CONFIG.tagline,currency:APP_CONFIG.currency,lowStockThreshold:APP_CONFIG.lowStockThreshold,transferMinQtyDefault:APP_CONFIG.transferMinQtyDefault,marginRedBelow:APP_CONFIG.marginRedBelow,marginOrangeBelow:APP_CONFIG.marginOrangeBelow,marginYellowBelow:APP_CONFIG.marginYellowBelow,customBrands:APP_CONFIG.customBrands||[],customModels:APP_CONFIG.customModels||[],customColors:APP_CONFIG.customColors||[]})); }catch(e){} }
 function _pickGeneralCfg(v){ const o={}; ['businessName','tagline','currency'].forEach(k=>{ if(typeof v[k]==='string'&&v[k].trim()) o[k]=v[k]; }); ['lowStockThreshold','transferMinQtyDefault','marginRedBelow','marginOrangeBelow','marginYellowBelow'].forEach(k=>{ if(v[k]!=null&&!isNaN(Number(v[k]))) o[k]=Number(v[k]); }); return o; }
@@ -9887,6 +9887,7 @@ async function loadFinanceRegister(reset=true){
     regRows=reset?rows.slice():regRows.concat(rows);
     regOffset=regRows.length;
     renderFinanceRegisterRows();
+    enrichRegisterSections(); /* شارات القسم للفواتير القديمة — أفضل جهد */
   }catch(err){
     console.error('finance register load failed',err);
     /* (20261010a) السبب الفعلي في لافتة حمراء داخل الشاشة — بلا حاجة لأدوات المطور.
@@ -9901,16 +9902,42 @@ async function loadFinanceRegister(reset=true){
     if(regPending!==null){ const nxt=regPending; regPending=null; loadFinanceRegister(nxt); }
   }
 }
+/* قسم الفاتورة لسطر في السجل: خزينة مواد البناء ⇒ بناء، وإلا وسم الفاتورة
+   (section). النقد الصحي في خزينة الكاش العادية لا يُميَّز هنا (مشترك مع فروع
+   أخرى) فيبقى بلا شارة. __regSecCache يملأه enrichRegisterSections للفواتير
+   القديمة غير المحمَّلة في الذاكرة. */
+const __regSecCache=new Map();
+function regRowSection(m){
+  if(m.movement_type==='sale_payment' && /بناء/.test(String(m.account_name||''))) return 'building';
+  if(m.reference_table==='pos_sales' && m.reference_id){
+    const s=sales.find(x=>x.id===m.reference_id);
+    if(s&&(s.section==='building'||s.section==='sanitary')) return s.section;
+    const c=__regSecCache.get(m.reference_id); if(c==='building'||c==='sanitary') return c;
+  }
+  return '';
+}
+async function enrichRegisterSections(){
+  const ids=[...new Set(regRows.filter(m=>m.reference_table==='pos_sales'&&m.reference_id&&!sales.some(s=>s.id===m.reference_id)&&!__regSecCache.has(m.reference_id)).map(m=>m.reference_id))].slice(0,300);
+  if(!ids.length) return;
+  try{
+    const rows=await api('pos_sales',{qs:`?select=id,section&id=in.(${ids.join(',')})`});
+    ids.forEach(id=>{ if(!__regSecCache.has(id)) __regSecCache.set(id,''); }); /* علّم المجلوب كي لا يُعاد طلبه */
+    (rows||[]).forEach(r=>__regSecCache.set(r.id, r.section||''));
+    renderFinanceRegisterRows();
+  }catch(e){ /* أفضل جهد — غياب العمود/الاتصال لا يُعطّل السجل */ }
+}
 function renderFinanceRegisterRows(){
   const tb=q('financeRegisterBody'); if(!tb) return;
-  tb.innerHTML=regRows.map(m=>{
+  const __secFilter=q('regSection')?.value||'';
+  const __list=__secFilter?regRows.filter(m=>regRowSection(m)===__secFilter):regRows;
+  tb.innerHTML=__list.map(m=>{
     const accLoc=locations.find(l=>l.id===m.account_location_id)?.name||'عام';
     const branch=locations.find(l=>l.id===m.branch_id)?.name||'—';
     const ref=String(m.reference_table||''), rid=m.reference_id?String(m.reference_id):'';
     const clickable=!!(ref&&rid&&FINANCE_REGISTER_DOC_OPEN[ref]);
-    return `<tr data-ref="${esc(ref)}" data-rid="${esc(rid)}"${clickable?` style="cursor:pointer" onclick="financeRegisterOpenDoc('${esc(ref)}','${esc(rid)}')"`:''}><td>${esc(m.movement_date)}</td><td>${esc(m.account_name)}</td><td>${esc(accLoc)}</td><td>${esc(branch)}</td><td><span class="reg-type t-${esc(String(m.movement_type||'').replace(/[^a-z0-9_]/gi,''))}">${esc(registerTypeLabel(m.movement_type))}</span></td><td class="amount reg-amt-in">${m.direction==='in'?money(m.amount):''}</td><td class="amount reg-amt-out">${m.direction==='out'?money(m.amount):''}</td><td>${esc(m.doc_no||'—')}</td><td>${esc(m.counterparty||'—')}</td><td>${sellerCell(m.user_identifier)}</td><td>${esc(m.notes||'')}</td></tr>`;
-  }).join('')||'<tr><td colspan="11">لا توجد حركات في هذا النطاق.</td></tr>';
-  const t=regTotal||{}, total=Number(t.count||0), loaded=regRows.length;
+    return `<tr data-ref="${esc(ref)}" data-rid="${esc(rid)}"${clickable?` style="cursor:pointer" onclick="financeRegisterOpenDoc('${esc(ref)}','${esc(rid)}')"`:''}><td>${esc(m.movement_date)}</td><td>${esc(m.account_name)}</td><td>${esc(accLoc)}</td><td>${esc(branch)}</td><td><span class="reg-type t-${esc(String(m.movement_type||'').replace(/[^a-z0-9_]/gi,''))}">${esc(registerTypeLabel(m.movement_type))}</span></td><td class="amount reg-amt-in">${m.direction==='in'?money(m.amount):''}</td><td class="amount reg-amt-out">${m.direction==='out'?money(m.amount):''}</td><td>${esc(m.doc_no||'—')}</td><td>${esc(m.counterparty||'—')}</td><td>${sellerCell(m.user_identifier)}</td>${(()=>{const sc=regRowSection(m);return sc?`<td><span class="chip sect-${sc}">${sc==='building'?'بناء':'صحية'}</span> ${esc(m.notes||'')}</td>`:`<td>${esc(m.notes||'')}</td>`;})()}</tr>`;
+  }).join('')||`<tr><td colspan="11">${__secFilter?'لا حركات بهذا القسم ضمن المعروض — جرّب «عرض المزيد».':'لا توجد حركات في هذا النطاق.'}</td></tr>`;
+  const t=regTotal||{}, total=Number(t.count||0), loaded=__list.length;
   /* (20261010c) بطاقات كبيرة بدل سطر رمادي صغير — هذه الأرقام هي سبب وجود الشاشة.
      الألوان من متغيرات السمة (--reg-in/--reg-out) لا hex في العلامة */
   if(q('regTotals')){
@@ -9923,7 +9950,7 @@ function renderFinanceRegisterRows(){
   }
   if(q('regFilterSummary')) q('regFilterSummary').textContent=registerFilterSummaryText();
   if(q('regMoreBtn')) q('regMoreBtn').classList.toggle('hidden',loaded>=total);
-  if(q('regCount')) q('regCount').textContent=`المعروض ${loaded} من ${total}`;
+  if(q('regCount')) q('regCount').textContent=__secFilter?`المعروض ${loaded} (مفلتر حسب القسم — على الصفحات المحمّلة؛ الإجماليات أعلاه للكل)`:`المعروض ${loaded} من ${total}`;
 }
 /* (0127) فتح المستند الأصلي من سطر السجل — سجلٌ بلا فتح مستند يثير أسئلة فقط */
 const FINANCE_REGISTER_DOC_OPEN={
@@ -14005,6 +14032,39 @@ function renderReportsDetail(){
       || '<tr><td colspan="10">لا توجد مبيعات في هذه الفترة.</td></tr>';
     if(!__sellerPick || !rows.some(r=>String(r.id)===String(__sellerPick))) __sellerPick=rows[0]?.id||null;
     renderSellerSales();
+  }
+  /* ══ أقسام فرع السراج (مواد بناء / مواد صحية) ══
+     القسم الفعلي لكل فاتورة: الوسم (section) إن وُجد، وإلا يُستنتَج من خزينة
+     النقد (خزينة مواد البناء ⇒ بناء، خزينة كاش أخرى ⇒ صحية). ما لا يُعرف
+     (بطاقة/حوالة قديمة بلا وسم) = «غير مصنّف» يُصنَّف يدوياً من قائمة الفواتير. */
+  if(currentReport==='sarraj' && q('repSarrajBody')){
+    const bts=new Set(financeAccounts.filter(a=>a.account_type==='cash'&&/بناء/.test(String(a.name||''))).map(a=>a.id));
+    const cashIds=new Set(financeAccounts.filter(a=>a.account_type==='cash').map(a=>a.id));
+    const movBySale=new Map();
+    (financeMovements||[]).forEach(mv=>{ if(mv.reference_table==='pos_sales'&&mv.movement_type==='sale_payment'&&mv.direction==='in'&&mv.reference_id){ let a=movBySale.get(mv.reference_id); if(!a){a=[];movBySale.set(mv.reference_id,a);} a.push(mv); } });
+    const effSection=sl=>{
+      if(sl.section==='building'||sl.section==='sanitary') return sl.section;
+      const movs=movBySale.get(sl.id)||[];
+      if(movs.some(mv=>bts.has(mv.account_id))) return 'building';
+      if(movs.some(mv=>cashIds.has(mv.account_id))) return 'sanitary';
+      return 'unknown';
+    };
+    const sarrajSales=d.fSales.filter(sl=>isSarrajLoc(sl.location_id));
+    const m={}; const tB={c:0,v:0}, tS={c:0,v:0}, tU={c:0,v:0};
+    sarrajSales.forEach(sl=>{
+      const sec=effSection(sl), v=Number(sl.total||0);
+      const k=String(sl.created_by||'').trim()||'—';
+      const o=m[k]||(m[k]={id:k,bC:0,bV:0,sC:0,sV:0,uC:0,uV:0});
+      if(sec==='building'){o.bC++;o.bV+=v;tB.c++;tB.v+=v;}
+      else if(sec==='sanitary'){o.sC++;o.sV+=v;tS.c++;tS.v+=v;}
+      else {o.uC++;o.uV+=v;tU.c++;tU.v+=v;}
+    });
+    const rows=Object.values(m).map(r=>({...r,name:(r.id==='—'?'غير مسجَّل':sellerName(r.id)),tot:r.bV+r.sV+r.uV})).sort((a,b)=>b.tot-a.tot);
+    q('repSarrajBody').innerHTML=rows.map(r=>`<tr><td><b>${esc(r.name)}</b>${(r.id!=='—'&&r.name!==r.id)?` <span class="mini">${esc(r.id)}</span>`:''}</td><td>${r.bC||''}</td><td>${r.bV?`<span class="chip sect-building">${money(r.bV)}</span>`:'—'}</td><td>${r.sC||''}</td><td>${r.sV?`<span class="chip sect-sanitary">${money(r.sV)}</span>`:'—'}</td><td class="${r.uV>0.004?'stock-negative':''}">${r.uC?money(r.uV)+' ('+r.uC+')':'—'}</td><td><b>${money(r.tot)}</b></td></tr>`).join('')||emptyRow(7,'لا توجد مبيعات في فرع السراج ضمن الفترة.');
+    if(q('repSarrajKpi')) q('repSarrajKpi').innerHTML=
+      `<div class="card"><h3>مبيعات مواد البناء</h3><div class="num">${money(tB.v)}</div><div class="mini">${tB.c} فاتورة</div></div>`+
+      `<div class="card"><h3>مبيعات مواد صحية</h3><div class="num">${money(tS.v)}</div><div class="mini">${tS.c} فاتورة</div></div>`+
+      `<div class="card"><h3>غير مصنّف</h3><div class="num ${tU.v>0.004?'profit-negative':''}">${money(tU.v)}</div><div class="mini">${tU.c} فاتورة بطاقة/حوالة قديمة</div></div>`;
   }
   if(currentReport==='branchprofit' && q('repBranchProfitBody')){
     const bySale={}; d.fItems.forEach(it=>{(bySale[it.sale_id]||(bySale[it.sale_id]=[])).push(it);});
