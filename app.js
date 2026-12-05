@@ -7,7 +7,7 @@ document.addEventListener('DOMContentLoaded',applyThemeIcon);
 
 
 const APP_CONFIG={businessName:'مجموعة بن عمر',tagline:'نظام بيع ومخزون',currency:'د.ل',lowStockThreshold:2,transferMinQtyDefault:1,marginRedBelow:5,marginOrangeBelow:15,marginYellowBelow:30,supabaseUrl:'https://kkqbkumobeimwuscxztu.supabase.co',supabaseKey:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtrcWJrdW1vYmVpbXd1c2N4enR1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3Nzc0NDAsImV4cCI6MjA5NzM1MzQ0MH0.5hUmVo-RSW_XVrW8XvJZP7_RoRHoxR0Sl0AxplOMwH0'};
-const APP_BUILD='b20261205-1446';
+const APP_BUILD='b20261205-1541';
 function loadLocalConfig(){try{Object.assign(APP_CONFIG,JSON.parse(localStorage.getItem('posAppConfig')||'{}'));}catch(e){}}
 function persistLocalConfig(){ try{ localStorage.setItem('posAppConfig',JSON.stringify({businessName:APP_CONFIG.businessName,tagline:APP_CONFIG.tagline,currency:APP_CONFIG.currency,lowStockThreshold:APP_CONFIG.lowStockThreshold,transferMinQtyDefault:APP_CONFIG.transferMinQtyDefault,marginRedBelow:APP_CONFIG.marginRedBelow,marginOrangeBelow:APP_CONFIG.marginOrangeBelow,marginYellowBelow:APP_CONFIG.marginYellowBelow,customBrands:APP_CONFIG.customBrands||[],customModels:APP_CONFIG.customModels||[],customColors:APP_CONFIG.customColors||[]})); }catch(e){} }
 function _pickGeneralCfg(v){ const o={}; ['businessName','tagline','currency'].forEach(k=>{ if(typeof v[k]==='string'&&v[k].trim()) o[k]=v[k]; }); ['lowStockThreshold','transferMinQtyDefault','marginRedBelow','marginOrangeBelow','marginYellowBelow'].forEach(k=>{ if(v[k]!=null&&!isNaN(Number(v[k]))) o[k]=Number(v[k]); }); return o; }
@@ -5093,14 +5093,31 @@ function openSupplierPaymentModal({purchaseId=null,afterPurchase=false}={}){
   spmUpdateRemainingHint();
   q('supplierPaymentModal').classList.add('show'); modalToTop(q('supplierPaymentModal'));
 }
+/* المورّد «ذو الحسابين» حالة خاصة: له نشاط في أكثر من فرع في كشف الحساب،
+   فيُطلب منه اختيار الفرع كي لا تقع الدفعة في الحساب الخطأ. أما مورّد الحساب
+   الواحد فتُقيَّد دفعته تلقائياً على فرعه بلا إلزام اختيار. */
+function supplierLedgerBranches(sid){
+  const set=new Set();
+  (ledger||[]).forEach(e=>{ if(e.supplier_id===sid && e.location_id) set.add(e.location_id); });
+  return [...set];
+}
+function resolveSupplierPaymentBranch(sid, picked, fallbackLoc){
+  if(picked) return {branch:picked, need:false};
+  const br=supplierLedgerBranches(sid);
+  if(br.length>=2) return {branch:'', need:true};                 /* حسابان+ ⇒ اختيار إلزامي */
+  let b=br[0]||fallbackLoc||appUser?.branch_id||sellerBranchScope()||'';
+  if(!b){ const sl=(locations||[]).filter(l=>l.is_sales_location||l.location_type==='branch'); if(sl.length===1) b=sl[0].id; }
+  return {branch:b, need:false};
+}
 async function submitSupplierPaymentModal(){
   if(window.__busy) return; window.__busy=true;
   try{
     showLoading(true);
     const supplierId=q('spmSupplier')?.value, purchaseId=q('spmPurchase')?.value||null;
     if(!supplierId){toast('اختر المورد أولاً','warn');return;}
-    const branchId=q('spmBranch')?.value||'';
-    if(!branchId){toast('اختر الفرع (حساب المورد) أولاً','warn');return;}
+    const __pLoc=purchaseId?(purchases.find(x=>x.id===purchaseId)?.location_id||''):'';
+    const {branch:branchId,need:__need}=resolveSupplierPaymentBranch(supplierId,q('spmBranch')?.value||'',__pLoc);
+    if(__need){toast('هذا المورّد له حسابات في أكثر من فرع — اختر الفرع (حساب المورد) أولاً','warn');return;}
     const amount=moneyVal(q('spmAmount')?.value);
     const method=q('spmMethod')?.value||'cash';
     const date=q('spmDate')?.value||new Date().toISOString().slice(0,10);
@@ -12021,9 +12038,10 @@ q('paymentForm').addEventListener('submit', async e=>{
   if(window.__busy) return; window.__busy=true;
   try{
     showLoading(true);
-    const __pBranch=q('paymentBranch')?.value||'';
-    if(!__pBranch){toast('اختر الفرع (حساب المورد) أولاً','warn');return;}
-    const body={supplier_id:q('paymentSupplier').value,payment_date:q('paymentDate').value,amount:moneyVal(q('paymentAmount').value),payment_method:q('paymentMethod').value,notes:q('paymentNotes').value.trim()};
+    const __supId=q('paymentSupplier').value;
+    const {branch:__pBranch,need:__pNeed}=resolveSupplierPaymentBranch(__supId,q('paymentBranch')?.value||'');
+    if(__pNeed){toast('هذا المورّد له حسابات في أكثر من فرع — اختر الفرع (حساب المورد) أولاً','warn');return;}
+    const body={supplier_id:__supId,payment_date:q('paymentDate').value,amount:moneyVal(q('paymentAmount').value),payment_method:q('paymentMethod').value,notes:q('paymentNotes').value.trim()};
     validateAccountingPayment('supplier',body.amount);
     const pay=await api('pos_supplier_payments',{method:'POST',body});
     await api('pos_supplier_ledger',{method:'POST',body:{supplier_id:body.supplier_id,entry_date:body.payment_date,entry_type:'payment',description:body.notes||'دفعة للمورد',debit:body.amount,credit:0,reference_table:'pos_supplier_payments',reference_id:pay[0].id,location_id:__pBranch}});
